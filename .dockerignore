@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+apps/mobile
+apps/api/uploads
+apps/api/.test-uploads
+apps/api/src/generated
+deploy/backups
+.claude
+docs
+deploy/secrets
+*.dump

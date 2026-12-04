@@ -1,0 +1,8 @@
+{$DOMAIN} {
+	encode zstd gzip
+	# Uploads are capped at 10 MB by the app; allow a little overhead for the form.
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy app:4100
+}

@@ -1,0 +1,46 @@
+# Local development database only. Credentials here are for this machine's
+# throwaway container and must never be reused for a deployed environment.
+#
+# Host port is 5434 so it cannot collide with a PostgreSQL service installed
+# directly on Windows (which uses 5432, and other local projects that use 5433).
+name: rental-dashboard
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: rental-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rental
+      POSTGRES_PASSWORD: rental_local_dev
+      POSTGRES_DB: rental_dev
+      TZ: UTC
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - rental_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rental -d rental_dev"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # S3-compatible file store (SeaweedFS) for testing STORAGE_DRIVER=s3 on this
+  # machine. Off by default: `docker compose --profile s3 up -d s3`.
+  # Local-only credentials live in docker/seaweedfs/s3.json.
+  s3:
+    image: chrislusf/seaweedfs:latest
+    container_name: rental-s3
+    profiles: ["s3"]
+    restart: unless-stopped
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -ip.bind=0.0.0.0
+    ports:
+      - "127.0.0.1:9100:8333"
+    volumes:
+      - rental_s3:/data
+      - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+volumes:
+  rental_pgdata:
+  rental_s3:

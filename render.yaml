@@ -1,0 +1,75 @@
+# Render blueprint: the whole app (API + web) as one free web service.
+# Database: Supabase (free). Files and backups: Supabase Storage (S3 protocol).
+# Step-by-step: docs/DEPLOY_RENDER_SUPABASE.md
+#
+# Values marked `sync: false` are asked for in the Render dashboard when the
+# blueprint is first applied. They are never stored in this file.
+services:
+  - type: web
+    name: rent-register
+    runtime: docker
+    plan: free
+    # Keep the app and the database close together: pick the Supabase region nearest this one.
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    # The image's start script applies migrations, creates the first owner while
+    # SEED_OWNER_EMAIL is set, then starts the app (apps/api/scripts/start.sh).
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      # Render puts one proxy in front of the app.
+      - key: TRUST_PROXY
+        value: "1"
+      - key: BUSINESS_TIMEZONE
+        value: Asia/Kolkata
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+
+      # Supabase session pooler URL, ending in ?sslmode=require (see the guide).
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: require
+      # Supabase's free plan allows 15 pooled connections; leave room for migrations and backups.
+      - key: DATABASE_POOL_MAX
+        value: "5"
+
+      - key: STORAGE_DRIVER
+        value: s3
+      # https://<project-ref>.storage.supabase.co/storage/v1/s3
+      - key: S3_ENDPOINT
+        sync: false
+      # The project's region, e.g. ap-southeast-1
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        value: rent-register
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_FORCE_PATH_STYLE
+        value: "true"
+
+      - key: BACKUP_ENABLED
+        value: "true"
+      - key: BACKUP_KEEP_DAYS
+        value: "30"
+
+      # First owner account. Remove SEED_OWNER_PASSWORD after the first successful deploy.
+      - key: SEED_OWNER_NAME
+        sync: false
+      - key: SEED_OWNER_EMAIL
+        sync: false
+      - key: SEED_OWNER_PASSWORD
+        sync: false
+
+      # Optional: the Google Sheets mirror. Upload the key as a Secret File named
+      # google-sheets.json in the dashboard, then set this to /etc/secrets/google-sheets.json
+      - key: GOOGLE_SERVICE_ACCOUNT_KEY_FILE
+        sync: false

@@ -1,0 +1,149 @@
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import 'tailwindcss';
+
+/*
+ * Design tokens. The look is a rent register: white ruled pages on a pale
+ * grey-green desk, ledger-green ink for the things you act on, and figures set
+ * in tabular numerals so columns of money line up.
+ */
+@theme {
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-plane: #f1f4f2;
+  --color-surface: #ffffff;
+  --color-sunken: #f7f9f8;
+  --color-rule: #dde4df;
+  --color-rule-strong: #b7c3bc;
+
+  --color-ink: #0f1f19;
+  --color-ink-2: #44534c;
+  --color-ink-3: #6d7a73;
+
+  --color-brand: #0d4f3c;
+  --color-brand-strong: #093b2d;
+  --color-brand-wash: #e4efea;
+
+  /* Status: always shown with a label, never colour alone. */
+  --color-good: #0ca30c;
+  --color-good-wash: #e6f4e6;
+  --color-good-ink: #0a560a;
+  --color-warn: #fab219;
+  --color-warn-wash: #fdf1d2;
+  --color-warn-ink: #6a4800;
+  --color-serious: #ec835a;
+  --color-serious-wash: #fce7dd;
+  --color-serious-ink: #873212;
+  --color-critical: #d03b3b;
+  --color-critical-wash: #fbe4e4;
+  --color-critical-ink: #8c1d1d;
+  --color-info-wash: #e2edfb;
+  --color-info-ink: #184f95;
+
+  /* Chart series, in their validated fixed order. */
+  --color-s1: #2a78d6;
+  --color-s2: #eb6834;
+  --color-s3: #1baf7a;
+  --color-s4: #eda100;
+  --color-s5: #e87ba4;
+  --color-s6: #008300;
+  --color-s7: #6250d6;
+  --color-s8: #e34948;
+  --color-grid: #e6ebe8;
+  --color-axis: #b7c3bc;
+}
+
+html {
+  color-scheme: light;
+  background: var(--color-plane);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-plane);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Columns of figures align; standalone large numbers keep proportional digits. */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* A ledger table: a heavy rule under the head, hairlines between rows. */
+.ledger {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ledger th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12.5px;
+  color: var(--color-ink-2);
+  padding: 9px 12px;
+  border-bottom: 2px solid var(--color-ink);
+  white-space: nowrap;
+  background: var(--color-surface);
+}
+.ledger td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-rule);
+  vertical-align: top;
+}
+.ledger tbody tr:last-child td {
+  border-bottom: 0;
+}
+.ledger tr.clickable {
+  cursor: pointer;
+}
+.ledger tr.clickable:hover td {
+  background: var(--color-sunken);
+}
+.ledger .right {
+  text-align: right;
+}
+.ledger tfoot td {
+  border-top: 2px solid var(--color-ink);
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.dialog-in {
+  animation: rise 140ms ease-out;
+}
+
+@keyframes pulse-soft {
+  50% {
+    opacity: 0.45;
+  }
+}
+.skeleton {
+  background: var(--color-rule);
+  border-radius: 3px;
+  animation: pulse-soft 1.4s ease-in-out infinite;
+}

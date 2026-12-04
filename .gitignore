@@ -1,0 +1,36 @@
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+
+# environment files hold secrets — never commit them
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# generated Prisma client
+apps/api/src/generated/
+
+# local file uploads (development storage driver)
+apps/api/uploads/
+
+# Expo / React Native
+.expo/
+*.jks
+*.keystore
+
+*.log
+.DS_Store
+Thumbs.db
+apps/api/.test-uploads/
+deploy/backups/
+apps/mobile/dist/
+apps/mobile/.expo/
+# Google service account keys must never be committed
+*service-account*.json
+*sheets*key*.json
+deploy/secrets/*
+!deploy/secrets/README.txt
+*.dump

@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "rental_local",
+      "credentials": [{ "accessKey": "rental_s3_local", "secretKey": "rental_s3_local_dev_secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

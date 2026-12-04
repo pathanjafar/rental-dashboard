@@ -1,0 +1,677 @@
+// Rental Income & Property Management System — database schema.
+//
+// Conventions
+//   * Money            NUMERIC(14,2). Never a float.
+//   * Calendar dates   DATE (due dates, billing periods, payment dates). Read and
+//                      written through toDbDate / fromDbDate in @rental/shared.
+//   * Instants         TIMESTAMPTZ.
+//   * Financial rows   are never deleted: payments are REVERSED, expenses and
+//                      adjustments are VOIDED, obligations are WAIVED or CANCELLED.
+//
+// Constraints Prisma cannot express (CHECKs and the lease no-overlap exclusion)
+// are added by hand in the migration SQL. Search the migrations for "MANUAL".
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum Role {
+  OWNER
+  ADMIN
+  STAFF
+}
+
+enum PropertyType {
+  RESIDENTIAL
+  COMMERCIAL
+  SHOP
+  APARTMENT
+  ROOM
+  CUSTOM
+}
+
+enum UnitStatus {
+  VACANT
+  OCCUPIED
+  UNAVAILABLE
+}
+
+enum LeaseStatus {
+  DRAFT
+  ACTIVE
+  ENDED
+  TERMINATED
+}
+
+enum RentFrequency {
+  WEEKLY
+  EVERY_15_DAYS
+  MONTHLY
+  CUSTOM
+}
+
+enum IntervalUnit {
+  DAY
+  WEEK
+  MONTH
+}
+
+enum ObligationOverride {
+  WAIVED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  OTHER
+}
+
+enum PaymentStatus {
+  POSTED
+  REVERSED
+}
+
+enum EntryStatus {
+  POSTED
+  VOIDED
+}
+
+enum AdjustmentType {
+  OPENING_BALANCE
+  CHARGE
+  CREDIT
+}
+
+enum DepositTxnType {
+  RECEIVED
+  DEDUCTION
+  REFUND
+}
+
+enum ExpenseScope {
+  PROPERTY
+  UNIT
+  GENERAL
+}
+
+enum AttachmentKind {
+  AGREEMENT
+  RECEIPT
+  ID_PROOF
+  OTHER
+}
+
+// ─────────────────────── Identity and access ───────────────────────
+
+model User {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  name         String
+  /// Always stored lower-cased.
+  email        String    @unique
+  phone        String?
+  passwordHash String    @map("password_hash")
+  role         Role
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  refreshTokens       RefreshToken[]
+  permissionOverrides UserPermissionOverride[]
+  propertyAccess      UserPropertyAccess[]
+
+  auditLogs               AuditLog[]
+  propertiesCreated       Property[]                   @relation("PropertyCreatedBy")
+  leasesCreated           Lease[]                      @relation("LeaseCreatedBy")
+  schedulesCreated        RentSchedule[]               @relation("ScheduleCreatedBy")
+  revisionsCreated        RentRevision[]               @relation("RevisionCreatedBy")
+  obligationsOverridden   RentObligation[]             @relation("ObligationOverrideBy")
+  paymentsCreated         Payment[]                    @relation("PaymentCreatedBy")
+  paymentsReversed        Payment[]                    @relation("PaymentReversedBy")
+  adjustmentsCreated      LedgerAdjustment[]           @relation("AdjustmentCreatedBy")
+  adjustmentsVoided       LedgerAdjustment[]           @relation("AdjustmentVoidedBy")
+  depositTxnsCreated      SecurityDepositTransaction[] @relation("DepositTxnCreatedBy")
+  depositTxnsVoided       SecurityDepositTransaction[] @relation("DepositTxnVoidedBy")
+  expensesCreated         Expense[]                    @relation("ExpenseCreatedBy")
+  expensesVoided          Expense[]                    @relation("ExpenseVoidedBy")
+  attachmentsUploaded     Attachment[]
+  settingsUpdated         Setting[]
+
+  @@map("users")
+}
+
+/// Only the SHA-256 hash of a refresh token is stored. Tokens rotate on every
+/// use; presenting an already-rotated token revokes its whole family.
+model RefreshToken {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  familyId     String    @map("family_id") @db.Uuid
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedById String?   @map("replaced_by_id") @db.Uuid
+  userAgent    String?   @map("user_agent")
+  ip           String?
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+/// Per-user switch on top of the role's default permissions (see permissions.ts).
+model UserPermissionOverride {
+  userId     String   @map("user_id") @db.Uuid
+  permission String
+  granted    Boolean
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permission])
+  @@map("user_permission_overrides")
+}
+
+/// Which properties a STAFF user may see and work on.
+model UserPropertyAccess {
+  userId     String   @map("user_id") @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@id([userId, propertyId])
+  @@index([propertyId])
+  @@map("user_property_access")
+}
+
+// ─────────────────────────── Property ───────────────────────────
+
+model Property {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  name         String
+  type         PropertyType
+  /// Free-text label, used when type = CUSTOM.
+  customType   String?      @map("custom_type")
+  addressLine1 String       @map("address_line1")
+  addressLine2 String?      @map("address_line2")
+  city         String?
+  state        String?
+  postalCode   String?      @map("postal_code")
+  description  String?
+  isActive     Boolean      @default(true) @map("is_active")
+  createdById  String?      @map("created_by") @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime?    @map("deleted_at") @db.Timestamptz(3)
+
+  createdBy   User?                @relation("PropertyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  units       Unit[]
+  staffAccess UserPropertyAccess[]
+  payments    Payment[]
+  expenses    Expense[]
+
+  @@index([name])
+  @@index([deletedAt])
+  @@map("properties")
+}
+
+/// A unit number stays reserved within its property even after the unit is
+/// archived, so an archived unit's history can never be confused with a new one.
+model Unit {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  propertyId  String     @map("property_id") @db.Uuid
+  name        String
+  unitNumber  String     @map("unit_number")
+  defaultRent Decimal    @map("default_rent") @db.Decimal(14, 2)
+  /// Maintained in the same transaction that activates or ends a lease.
+  status      UnitStatus @default(VACANT)
+  description String?
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  property    Property         @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  /// A unit's leases are its occupancy history.
+  leases      Lease[]
+  obligations RentObligation[]
+  payments    Payment[]
+  expenses    Expense[]
+
+  @@unique([propertyId, unitNumber])
+  @@index([propertyId, status])
+  @@map("units")
+}
+
+// ─────────────────────────── Tenancy ───────────────────────────
+
+model Tenant {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  fullName  String    @map("full_name")
+  phone     String
+  email     String?
+  address   String?
+  idType    String?   @map("id_type")
+  idNumber  String?   @map("id_number")
+  notes     String?
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  leases      Lease[]
+  obligations RentObligation[]
+  payments    Payment[]
+  adjustments LedgerAdjustment[]
+
+  @@index([fullName])
+  @@index([phone])
+  @@map("tenants")
+}
+
+/// One rental agreement: a tenant in a unit for a span of time. A tenant may
+/// hold several. Leases are never deleted or reassigned — a new tenant in the
+/// same unit is a new lease.
+///
+/// MANUAL (migration SQL): exclusion constraint forbidding two non-DRAFT leases
+/// on one unit with overlapping occupancy ranges.
+model Lease {
+  id                String      @id @default(uuid(7)) @db.Uuid
+  tenantId          String      @map("tenant_id") @db.Uuid
+  unitId            String      @map("unit_id") @db.Uuid
+  startDate         DateTime    @map("start_date") @db.Date
+  /// Agreed end. NULL = open-ended.
+  endDate           DateTime?   @map("end_date") @db.Date
+  /// Actual last day of occupancy, set when the lease is ended.
+  moveOutDate       DateTime?   @map("move_out_date") @db.Date
+  status            LeaseStatus @default(DRAFT)
+  graceDays         Int         @default(0) @map("grace_days")
+  depositAmount     Decimal     @default(0) @map("deposit_amount") @db.Decimal(14, 2)
+  /// Obligations exist for every period starting on or before this date.
+  generatedThrough  DateTime?   @map("generated_through") @db.Date
+  terminationReason String?     @map("termination_reason")
+  notes             String?
+  createdById       String?     @map("created_by") @db.Uuid
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  unit        Unit               @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  createdBy   User?              @relation("LeaseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  schedules   RentSchedule[]
+  revisions   RentRevision[]
+  obligations RentObligation[]
+  payments    Payment[]
+  adjustments LedgerAdjustment[]
+  deposit     SecurityDeposit?
+
+  @@index([tenantId])
+  @@index([unitId, status])
+  @@index([status, endDate])
+  @@map("leases")
+}
+
+/// The billing cadence of a lease. Changing the cadence closes the current row
+/// (effectiveTo) and opens a new one; obligations already generated keep
+/// pointing at the row that produced them.
+model RentSchedule {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  leaseId         String        @map("lease_id") @db.Uuid
+  frequency       RentFrequency
+  intervalUnit    IntervalUnit  @map("interval_unit")
+  intervalCount   Int           @map("interval_count")
+  /// First day of a billing cycle. Differs from the lease start when the first
+  /// period is partial (move-in on the 17th, cycles run from the 1st).
+  cycleAnchorDate DateTime      @map("cycle_anchor_date") @db.Date
+  /// Due date of the first full cycle; later due dates step from here.
+  firstDueDate    DateTime      @map("first_due_date") @db.Date
+  effectiveFrom   DateTime      @map("effective_from") @db.Date
+  effectiveTo     DateTime?     @map("effective_to") @db.Date
+  createdById     String?       @map("created_by") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  lease       Lease            @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  createdBy   User?            @relation("ScheduleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  obligations RentObligation[]
+
+  @@index([leaseId, effectiveFrom])
+  @@map("rent_schedules")
+}
+
+/// Rent amount history. Revision #0 has effectiveDate = lease start, so the
+/// rent on any date is the latest revision on or before it.
+model RentRevision {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  leaseId        String   @map("lease_id") @db.Uuid
+  effectiveDate  DateTime @map("effective_date") @db.Date
+  amount         Decimal  @db.Decimal(14, 2)
+  previousAmount Decimal? @map("previous_amount") @db.Decimal(14, 2)
+  reason         String?
+  createdById    String?  @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  lease       Lease            @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  createdBy   User?            @relation("RevisionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  obligations RentObligation[]
+
+  @@unique([leaseId, effectiveDate])
+  @@map("rent_revisions")
+}
+
+// ─────────────────────── Rent and payments ───────────────────────
+
+/// One amount of rent owed for one billing period.
+///
+/// The display status (Upcoming, Overdue, Paid Late …) is NOT stored: it depends
+/// on today's date and is derived by the shared status engine from dueDate,
+/// graceDays, paidAmount, settledOn and override.
+///
+/// UNIQUE(scheduleId, periodStart) is what makes generation idempotent. It is
+/// per schedule, not per lease, so that when the billing cadence changes the
+/// new schedule can bill a period starting on the same day as a cancelled
+/// obligation of the old one.
+model RentObligation {
+  id             String              @id @default(uuid(7)) @db.Uuid
+  leaseId        String              @map("lease_id") @db.Uuid
+  tenantId       String              @map("tenant_id") @db.Uuid
+  unitId         String              @map("unit_id") @db.Uuid
+  scheduleId     String              @map("schedule_id") @db.Uuid
+  revisionId     String?             @map("revision_id") @db.Uuid
+  periodStart    DateTime            @map("period_start") @db.Date
+  periodEnd      DateTime            @map("period_end") @db.Date
+  dueDate        DateTime            @map("due_date") @db.Date
+  expectedAmount Decimal             @map("expected_amount") @db.Decimal(14, 2)
+  /// Cache of the live allocations; recomputed, never incremented.
+  paidAmount     Decimal             @default(0) @map("paid_amount") @db.Decimal(14, 2)
+  /// Snapshot of the lease's grace period when this obligation was created.
+  graceDays      Int                 @default(0) @map("grace_days")
+  isProrated     Boolean             @default(false) @map("is_prorated")
+  /// Payment date on which the obligation became fully paid. Decides
+  /// Paid On Time vs Paid Late permanently.
+  settledOn      DateTime?           @map("settled_on") @db.Date
+  override       ObligationOverride?
+  overrideReason String?             @map("override_reason")
+  overrideById   String?             @map("override_by") @db.Uuid
+  overrideAt     DateTime?           @map("override_at") @db.Timestamptz(3)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  lease       Lease               @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  unit        Unit                @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  schedule    RentSchedule        @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  revision    RentRevision?       @relation(fields: [revisionId], references: [id], onDelete: Restrict)
+  overrideBy  User?               @relation("ObligationOverrideBy", fields: [overrideById], references: [id], onDelete: SetNull)
+  allocations PaymentAllocation[]
+  adjustments LedgerAdjustment[]
+
+  @@unique([scheduleId, periodStart])
+  @@index([leaseId, periodStart])
+  @@index([dueDate])
+  @@index([tenantId, dueDate])
+  @@index([unitId, dueDate])
+  @@map("rent_obligations")
+}
+
+/// Money received from a tenant, entered by hand. Never deleted: a wrong entry
+/// is REVERSED, and a correction is a new payment pointing back at it.
+model Payment {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  /// Sequential, human-readable receipt number.
+  receiptNo         Int           @unique @default(autoincrement()) @map("receipt_no")
+  tenantId          String        @map("tenant_id") @db.Uuid
+  leaseId           String?       @map("lease_id") @db.Uuid
+  propertyId        String        @map("property_id") @db.Uuid
+  unitId            String        @map("unit_id") @db.Uuid
+  amount            Decimal       @db.Decimal(14, 2)
+  /// The day the money was actually received — drives all cash reports.
+  paymentDate       DateTime      @map("payment_date") @db.Date
+  method            PaymentMethod
+  reference         String?
+  notes             String?
+  status            PaymentStatus @default(POSTED)
+  reversedAt        DateTime?     @map("reversed_at") @db.Timestamptz(3)
+  reversedById      String?       @map("reversed_by") @db.Uuid
+  reversalReason    String?       @map("reversal_reason")
+  /// Set on the replacement payment when this one corrects an earlier entry.
+  correctsPaymentId String?       @unique @map("corrects_payment_id") @db.Uuid
+  /// Client-generated key; a retried request returns the original payment.
+  idempotencyKey    String        @unique @map("idempotency_key")
+  createdById       String?       @map("created_by") @db.Uuid
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  lease       Lease?              @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  property    Property            @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  unit        Unit                @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  createdBy   User?               @relation("PaymentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  reversedBy  User?               @relation("PaymentReversedBy", fields: [reversedById], references: [id], onDelete: SetNull)
+  corrects    Payment?            @relation("PaymentCorrection", fields: [correctsPaymentId], references: [id], onDelete: Restrict)
+  correctedBy Payment?            @relation("PaymentCorrection")
+  allocations PaymentAllocation[]
+
+  @@index([tenantId, paymentDate])
+  @@index([propertyId, paymentDate])
+  @@index([paymentDate])
+  @@index([status])
+  @@map("payments")
+}
+
+/// How much of a payment settles which obligation. Whatever part of a payment
+/// is not allocated is the tenant's advance credit.
+model PaymentAllocation {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  paymentId    String    @map("payment_id") @db.Uuid
+  obligationId String    @map("obligation_id") @db.Uuid
+  amount       Decimal   @db.Decimal(14, 2)
+  /// Set when the parent payment is reversed; the row itself is kept.
+  reversedAt   DateTime? @map("reversed_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  payment    Payment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  obligation RentObligation @relation(fields: [obligationId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId, obligationId])
+  @@index([obligationId])
+  @@map("payment_allocations")
+}
+
+/// Manual ledger entries: an opening balance carried over from paper records,
+/// an extra charge, or a credit.
+model LedgerAdjustment {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  leaseId        String?        @map("lease_id") @db.Uuid
+  obligationId   String?        @map("obligation_id") @db.Uuid
+  type           AdjustmentType
+  amount         Decimal        @db.Decimal(14, 2)
+  adjustmentDate DateTime       @map("adjustment_date") @db.Date
+  reason         String
+  status         EntryStatus    @default(POSTED)
+  voidReason     String?        @map("void_reason")
+  voidedById     String?        @map("voided_by") @db.Uuid
+  voidedAt       DateTime?      @map("voided_at") @db.Timestamptz(3)
+  createdById    String?        @map("created_by") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  lease      Lease?          @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  obligation RentObligation? @relation(fields: [obligationId], references: [id], onDelete: Restrict)
+  createdBy  User?           @relation("AdjustmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  voidedBy   User?           @relation("AdjustmentVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, adjustmentDate])
+  @@map("ledger_adjustments")
+}
+
+// ─────────────────────── Security deposits ───────────────────────
+
+/// Kept entirely apart from rent: nothing in these two tables is ever counted
+/// as rental income.
+model SecurityDeposit {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  leaseId      String   @unique @map("lease_id") @db.Uuid
+  agreedAmount Decimal  @map("agreed_amount") @db.Decimal(14, 2)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  lease        Lease                        @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  transactions SecurityDepositTransaction[]
+
+  @@map("security_deposits")
+}
+
+/// Balance held = RECEIVED − DEDUCTION − REFUND over POSTED rows.
+model SecurityDepositTransaction {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  depositId   String         @map("deposit_id") @db.Uuid
+  type        DepositTxnType
+  amount      Decimal        @db.Decimal(14, 2)
+  txnDate     DateTime       @map("txn_date") @db.Date
+  method      PaymentMethod?
+  reference   String?
+  /// Required for a DEDUCTION.
+  reason      String?
+  status      EntryStatus    @default(POSTED)
+  voidReason  String?        @map("void_reason")
+  voidedById  String?        @map("voided_by") @db.Uuid
+  voidedAt    DateTime?      @map("voided_at") @db.Timestamptz(3)
+  createdById String?        @map("created_by") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  deposit   SecurityDeposit @relation(fields: [depositId], references: [id], onDelete: Restrict)
+  createdBy User?           @relation("DepositTxnCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  voidedBy  User?           @relation("DepositTxnVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+
+  @@index([depositId, txnDate])
+  @@map("security_deposit_transactions")
+}
+
+// ─────────────────────────── Expenses ───────────────────────────
+
+model ExpenseCategory {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique
+  /// Seeded categories cannot be deleted, only deactivated.
+  isSystem  Boolean  @default(false) @map("is_system")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  expenses Expense[]
+
+  @@map("expense_categories")
+}
+
+/// MANUAL (migration SQL): CHECK that scope agrees with which of
+/// propertyId / unitId are set.
+model Expense {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  title       String
+  amount      Decimal       @db.Decimal(14, 2)
+  categoryId  String        @map("category_id") @db.Uuid
+  scope       ExpenseScope
+  propertyId  String?       @map("property_id") @db.Uuid
+  unitId      String?       @map("unit_id") @db.Uuid
+  /// The day the expense was actually paid — drives all cash reports.
+  expenseDate DateTime      @map("expense_date") @db.Date
+  method      PaymentMethod
+  vendor      String?
+  description String?
+  status      EntryStatus   @default(POSTED)
+  voidReason  String?       @map("void_reason")
+  voidedById  String?       @map("voided_by") @db.Uuid
+  voidedAt    DateTime?     @map("voided_at") @db.Timestamptz(3)
+  createdById String?       @map("created_by") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  category  ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  property  Property?       @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  unit      Unit?           @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  createdBy User?           @relation("ExpenseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  voidedBy  User?           @relation("ExpenseVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+
+  @@index([expenseDate])
+  @@index([propertyId, expenseDate])
+  @@index([categoryId, expenseDate])
+  @@map("expenses")
+}
+
+// ─────────────────────────── Supporting ───────────────────────────
+
+/// A file attached to any record (agreement on a lease, receipt on a payment or
+/// expense, ID proof on a tenant). entityType + entityId name the owner record.
+model Attachment {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  entityType   String         @map("entity_type")
+  entityId     String         @map("entity_id") @db.Uuid
+  kind         AttachmentKind
+  fileName     String         @map("file_name")
+  mimeType     String         @map("mime_type")
+  sizeBytes    Int            @map("size_bytes")
+  /// Key within the storage provider — never a public URL.
+  storageKey   String         @unique @map("storage_key")
+  uploadedById String?        @map("uploaded_by") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt    DateTime?      @map("deleted_at") @db.Timestamptz(3)
+
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@map("attachments")
+}
+
+/// Append-only record of who did what. Rows are never updated or deleted.
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  /// NULL for events with no signed-in user (a failed login, a system job).
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  before     Json?
+  after      Json?
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  requestId  String?  @map("request_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+/// System-wide configuration: business timezone, currency, default grace
+/// period, how far ahead rent obligations are generated.
+model Setting {
+  key         String   @id
+  value       Json
+  updatedById String?  @map("updated_by") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("settings")
+}

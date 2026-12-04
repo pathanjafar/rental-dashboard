@@ -1,0 +1,83 @@
+# Production stack on one server: database, app, HTTPS, nightly backups.
+#   cp deploy/.env.prod.example deploy/.env.prod   (fill it in)
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
+name: rent-register
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rental
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env.prod}
+      POSTGRES_DB: rental
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Not published: only the app container can reach the database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rental -d rental"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://rental:${POSTGRES_PASSWORD}@db:5432/rental?schema=public
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in deploy/.env.prod}
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: "1"
+      CORS_ORIGINS: https://${DOMAIN}
+      BUSINESS_TIMEZONE: ${BUSINESS_TIMEZONE:-Asia/Kolkata}
+      LOG_LEVEL: info
+      SEED_OWNER_NAME: ${SEED_OWNER_NAME:-Owner}
+      SEED_OWNER_EMAIL: ${SEED_OWNER_EMAIL}
+      SEED_OWNER_PASSWORD: ${SEED_OWNER_PASSWORD}
+      # Optional Google Sheets mirror; see docs/GOOGLE_SHEETS.md.
+      GOOGLE_SERVICE_ACCOUNT_KEY_FILE: ${GOOGLE_SERVICE_ACCOUNT_KEY_FILE:-}
+    volumes:
+      - uploads:/data/uploads
+      - ./secrets:/run/secrets:ro
+
+  # Terminates HTTPS with an automatic Let's Encrypt certificate.
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in deploy/.env.prod}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+  # Nightly compressed dump, kept for 30 days. Copy /backups off the server too.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups
+      - uploads:/uploads:ro
+    entrypoint: >
+      sh -c 'while true; do
+        stamp=$$(date +%Y-%m-%d_%H%M);
+        pg_dump -h db -U rental -d rental -Fc -f /backups/rental_$$stamp.dump &&
+        tar -czf /backups/uploads_$$stamp.tar.gz -C /uploads . &&
+        find /backups -type f -mtime +30 -delete;
+        sleep 86400; done'
+
+volumes:
+  pgdata:
+  uploads:+

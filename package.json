@@ -1,0 +1,27 @@
+{
+  "name": "rental-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rental Income & Property Management System",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @rental/api db:migrate",
+    "db:deploy": "pnpm --filter @rental/api db:deploy",
+    "db:seed": "pnpm --filter @rental/api db:seed",
+    "dev:api": "pnpm --filter @rental/api dev",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "dev:web": "pnpm --filter @rental/web dev",
+    "db:demo": "pnpm --filter @rental/api db:demo"
+  },
+  "pnpm": {
+    "overrides": {
+      "uuid@<11.1.1": "^11.1.1"
+    }
+  }
+}
