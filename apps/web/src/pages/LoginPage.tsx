@@ -1,6 +1,7 @@
 import { loginSchema } from '@rental/shared'
 import { Wallet } from 'lucide-react'
 import type { FormEvent } from 'react'
+import { HomeScreenButton } from '../components/HomeScreenButton'
 import { Banner, Button, Field, Input } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { useForm } from '../lib/hooks'
@@ -52,6 +53,7 @@ export function LoginPage() {
               Sign in
             </Button>
           </div>
+          <HomeScreenButton />
         </form>
       </div>
     </div>

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Async, Banner, Button, Details, Field, Input, PageHeader, Select, Panel, useToast } from '../components/ui'
 import { BackupsPanel } from '../components/BackupsPanel'
 import { GoogleSheetsPanel } from '../components/GoogleSheetsPanel'
+import { HomeScreenButton } from '../components/HomeScreenButton'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { ROLE_LABELS } from '../lib/format'
@@ -23,6 +24,7 @@ export function SettingsPage() {
               ['Role', session ? ROLE_LABELS[session.user.role] : null],
             ]}
           />
+          <HomeScreenButton />
         </Panel>
         <PasswordPanel />
         <Async query={settings}>{(s) => (can('settings.manage') ? <SystemPanel settings={s} /> : <ReadOnlySystem settings={s} />)}</Async>

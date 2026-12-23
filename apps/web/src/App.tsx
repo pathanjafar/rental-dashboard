@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { Suspense, lazy, useState, type ReactNode } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router'
+import { HomeScreenButton } from './components/HomeScreenButton'
 import { PaymentDialog } from './components/PaymentDialog'
 import { LoadingRows, cx } from './components/ui'
 import { useAuth } from './lib/auth'
@@ -141,7 +142,7 @@ function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Phone: a slim title bar, and the frequent destinations along the bottom. */}
-      <header className="sticky top-0 z-30 flex h-12 items-center justify-between bg-brand px-4 lg:hidden">
+      <header className="sticky top-0 z-30 flex h-[calc(3rem+env(safe-area-inset-top))] items-center justify-between bg-brand px-4 pt-[env(safe-area-inset-top)] lg:hidden">
         <span className="flex items-center gap-2 font-semibold text-white">
           <Wallet size={18} aria-hidden />
           Rent Register
@@ -153,7 +154,7 @@ function Shell({ children }: { children: ReactNode }) {
 
       {menuOpen && (
         <div className="fixed inset-0 z-40 bg-ink/50 lg:hidden" onClick={() => setMenuOpen(false)}>
-          <div className="dialog-in ml-auto flex h-full w-72 max-w-[85vw] flex-col bg-brand py-4" onClick={(e) => e.stopPropagation()}>
+          <div className="dialog-in ml-auto flex h-full w-72 max-w-[85vw] flex-col bg-brand pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 flex items-center justify-between px-4">
               <span className="font-semibold text-white">Menu</span>
               <button type="button" onClick={() => setMenuOpen(false)} aria-label="Close menu" className="rounded p-1 text-white">
@@ -163,6 +164,7 @@ function Shell({ children }: { children: ReactNode }) {
             <nav className="flex-1 overflow-y-auto px-3" aria-label="Main">
               <NavList items={items} onNavigate={() => setMenuOpen(false)} />
             </nav>
+            <HomeScreenButton menu />
             {account}
           </div>
         </div>
