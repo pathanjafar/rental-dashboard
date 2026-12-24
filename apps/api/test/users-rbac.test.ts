@@ -128,9 +128,57 @@ describe('owner manages staff', () => {
     expect(res.body.error.code).toBe('EMAIL_IN_USE')
   })
 
-  it('refuses to create an owner, a weak password or an unknown role', async () => {
+  it('denies creating or promoting owners to admins and staff', async () => {
+    for (const session of [adminSession, staffSession]) {
+      expect((await api().post(url('/users')).set(as(session)).send({ ...NEW_USER, role: 'OWNER' })).status).toBe(403)
+      expect((await api().patch(url(`/users/${staff.id}`)).set(as(session)).send({ role: 'OWNER' })).status).toBe(403)
+    }
+    expect(await prisma.user.count({ where: { role: 'OWNER' } })).toBe(1)
+  })
+
+  it('allows an owner to create a second owner without losing access or exposing a password', async () => {
+    const res = await api().post(url('/users')).set(as(ownerSession)).send({ ...NEW_USER, role: 'OWNER' })
+    expect(res.status).toBe(201)
+    expect(res.body.user.role).toBe('OWNER')
+    expect(JSON.stringify(res.body)).not.toMatch(/password/i)
+    const second = await loginAs(NEW_USER.email, NEW_USER.password)
+    expect((await me(second)).propertyScope).toBe('ALL')
+    expect((await api().get(url('/users')).set(as(second))).status).toBe(200)
+    expect((await api().get(url('/users')).set(as(ownerSession))).status).toBe(200)
+    expect((await api().patch(url(`/users/${owner.id}`)).set(as(second)).send({ role: 'ADMIN' })).status).toBe(400)
+    expect((await api().patch(url(`/users/${res.body.user.id}`)).set(as(ownerSession)).send({ isActive: false })).status).toBe(400)
+    const entry = await prisma.auditLog.findFirstOrThrow({ where: { action: 'user.created', entityId: res.body.user.id } })
+    expect(entry.actorId).toBe(owner.id)
+    expect(entry.after).toMatchObject({ role: 'OWNER' })
+  })
+
+  it('promotes active staff and admins, requires a fresh sign-in and records who granted access', async () => {
+    for (const [target, session] of [[staff, staffSession], [admin, adminSession]] as const) {
+      const res = await api().patch(url(`/users/${target.id}`)).set(as(ownerSession)).send({ role: 'OWNER' })
+      expect(res.status).toBe(200)
+      expect(res.body.user.role).toBe('OWNER')
+      expect((await api().get(url('/users')).set(as(session))).status).toBe(401)
+      expect((await api().post(url('/auth/refresh')).set('Cookie', session.cookie)).status).toBe(401)
+      const fresh = await loginAs(target.email)
+      expect((await me(fresh)).permissions).toContain('users.manage')
+      expect((await me(fresh)).propertyScope).toBe('ALL')
+      const entry = await prisma.auditLog.findFirstOrThrow({ where: { action: 'user.updated', entityId: target.id } })
+      expect(entry.actorId).toBe(owner.id)
+      expect(entry.before).toMatchObject({ role: target.role })
+      expect(entry.after).toMatchObject({ role: 'OWNER' })
+    }
+  })
+
+  it('does not create a deactivated owner through a combined or inactive account update', async () => {
+    const path = url(`/users/${staff.id}`)
+    expect((await api().patch(path).set(as(ownerSession)).send({ role: 'OWNER', isActive: false })).status).toBe(400)
+    await api().patch(path).set(as(ownerSession)).send({ isActive: false })
+    expect((await api().patch(path).set(as(ownerSession)).send({ role: 'OWNER' })).status).toBe(400)
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: staff.id } })).toMatchObject({ role: 'STAFF', isActive: false })
+  })
+
+  it('refuses a weak password or an unknown role', async () => {
     for (const body of [
-      { ...NEW_USER, role: 'OWNER' },
       { ...NEW_USER, role: 'SUPERUSER' },
       { ...NEW_USER, password: 'short' },
       { ...NEW_USER, email: 'nope' },

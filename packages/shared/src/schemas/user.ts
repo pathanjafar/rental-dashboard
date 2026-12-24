@@ -1,10 +1,11 @@
 import { z } from 'zod'
+import { ROLES } from '../enums'
 import { PERMISSIONS, isGrantable, type Permission } from '../permissions'
 import { emailSchema, newPasswordSchema, type UserDto } from './auth'
 import { paginationQuerySchema, uuidSchema } from './common'
 
-/** The owner account is created by the seed script; the API only creates admins and staff. */
-export const ASSIGNABLE_ROLES = ['ADMIN', 'STAFF'] as const
+/** Only an existing owner can create users or assign roles. */
+export const ASSIGNABLE_ROLES = ROLES
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number]
 
 const nameSchema = z.string().trim().min(1, 'Name is required').max(120)
@@ -36,7 +37,7 @@ export type UpdateUserInput = z.infer<typeof updateUserSchema>
 export const resetPasswordSchema = z.object({ newPassword: newPasswordSchema })
 
 export const listUsersQuerySchema = paginationQuerySchema.extend({
-  role: z.enum(['OWNER', 'ADMIN', 'STAFF']).optional(),
+  role: z.enum(ROLES).optional(),
   isActive: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')

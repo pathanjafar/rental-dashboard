@@ -53,8 +53,9 @@ describe('user schemas', () => {
     expect(createUserSchema.safeParse(valid).success).toBe(true)
   })
 
-  it('refuses to create an owner through the API', () => {
-    expect(createUserSchema.safeParse({ ...valid, role: 'OWNER' }).success).toBe(false)
+  it('accepts Owner for new accounts and rejects unknown roles', () => {
+    expect(createUserSchema.safeParse({ ...valid, role: 'OWNER' }).success).toBe(true)
+    expect(createUserSchema.safeParse({ ...valid, role: 'UNKNOWN' }).success).toBe(false)
   })
 
   it('requires a password of at least 10 characters', () => {
@@ -62,10 +63,10 @@ describe('user schemas', () => {
     expect(createUserSchema.safeParse({ ...valid, password: '1234567890' }).success).toBe(true)
   })
 
-  it('an update needs at least one field and cannot promote to owner', () => {
+  it('an update needs at least one field and accepts promotion to Owner', () => {
     expect(updateUserSchema.safeParse({}).success).toBe(false)
     expect(updateUserSchema.safeParse({ isActive: false }).success).toBe(true)
-    expect(updateUserSchema.safeParse({ role: 'OWNER' }).success).toBe(false)
+    expect(updateUserSchema.safeParse({ role: 'OWNER' }).success).toBe(true)
   })
 
   it('a new password must differ from the current one', () => {

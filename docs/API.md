@@ -79,7 +79,7 @@ Session:
 | Method | Path | Body | Notes |
 |---|---|---|---|
 | GET | `/users` | — | Query: `page`, `pageSize`, `search`, `role`, `isActive` |
-| POST | `/users` | `{ name, email, phone?, role: "ADMIN" \| "STAFF", password }` | 201. 409 `EMAIL_IN_USE` |
+| POST | `/users` | `{ name, email, phone?, role: "OWNER" \| "ADMIN" \| "STAFF", password }` | 201. 409 `EMAIL_IN_USE` |
 | GET | `/users/:id` | — | |
 | PATCH | `/users/:id` | any of `{ name, phone, role, isActive }` | Changing role or status signs the user out |
 | POST | `/users/:id/reset-password` | `{ newPassword }` | 204, signs the user out |
@@ -92,11 +92,16 @@ User detail response:
 { "user": { }, "permissions": ["…"], "overrides": [{ "permission": "reports.view", "granted": true }], "propertyIds": [] }
 ```
 
-Rules: the owner account cannot be created, demoted, deactivated, overridden or
-password-reset through these routes (`OWNER_PROTECTED`); you cannot deactivate yourself
-(`CANNOT_DEACTIVATE_SELF`); `users.manage`, `settings.manage` and `audit.view` can never be
-granted to anyone; property access on a non-staff user returns `NOT_STAFF`; unknown or
-archived properties return `UNKNOWN_PROPERTY` with `details.missing`.
+An existing Owner can create another Owner or promote an active Staff or Admin account
+with `PATCH /users/:id` and `{ "role": "OWNER" }`. Reactivate inactive accounts first
+(`OWNER_MUST_BE_ACTIVE`). Promotion requires a fresh sign-in. Each Owner has access
+to every property and can grant the same access to others. These actions are audited.
+
+Owner accounts are protected against demotion, deactivation, permission overrides and
+password resets through Staff (`OWNER_PROTECTED`). Owners change their own passwords
+in Settings. The permissions `users.manage`, `settings.manage` and `audit.view` cannot
+be granted individually. Property access on a non-staff user returns `NOT_STAFF`.
+Unknown or archived properties return `UNKNOWN_PROPERTY` with `details.missing`.
 
 ## Settings
 

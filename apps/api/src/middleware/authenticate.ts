@@ -31,6 +31,10 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     },
   })
   if (!user) throw unauthorized('ACCOUNT_UNAVAILABLE', 'This account is no longer active')
+  // Never elevate a previous staff/admin session when its user becomes an owner.
+  if (user.role === 'OWNER' && claims.role !== 'OWNER') {
+    throw unauthorized('SIGN_IN_REQUIRED', 'Sign in again to use your Owner access')
+  }
 
   req.auth = buildAuthContext(user)
   next()
