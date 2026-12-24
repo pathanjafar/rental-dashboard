@@ -42,9 +42,15 @@ On the production server, put the key at `deploy/secrets/google-sheets.json` (al
 excluded from git) and set `GOOGLE_SERVICE_ACCOUNT_KEY_FILE=/run/secrets/google-sheets.json`
 in `deploy/.env.prod`; the compose file mounts it read-only.
 
+On Render, you can instead set `GOOGLE_SERVICE_ACCOUNT_JSON` in the service's
+Environment tab to the private JSON for the account. The server reads only
+`client_email` and `private_key`. A configured key file takes priority. Keep
+the JSON out of Git, the web build and the database. Deploy after setting it.
+
 ## 3. Connect a sheet
 
-1. Create an empty Google Sheet.
+1. Create an empty Google Sheet. Give each environment its own spreadsheet,
+   even when the same service account can edit both.
 2. In the app: **Settings → Google Sheets**. It shows the service account's address
    (ends in `iam.gserviceaccount.com`). Copy it.
 3. In the sheet, **Share** → paste that address → role **Editor** → untick "Notify" → **Share**.

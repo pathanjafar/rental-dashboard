@@ -40,6 +40,8 @@ const envSchema = z
     WEB_DIST_DIR: z.string().min(1).optional(),
     /** Path to a Google service account key (JSON). Enables the Google Sheets mirror. Keep it out of the repository. */
     GOOGLE_SERVICE_ACCOUNT_KEY_FILE: optionalText,
+    /** Private server-side JSON for hosts without a mounted secret file. */
+    GOOGLE_SERVICE_ACCOUNT_JSON: optionalText,
 
     /**
      * Database TLS. `disable` for a local database; `require` encrypts without

@@ -3,8 +3,8 @@
  * API directly with fetch; the service account's token is a signed JWT exchanged
  * at Google's token endpoint (the standard "JWT bearer" flow).
  *
- * The key file never leaves the server and is never stored in the database:
- * its path comes from GOOGLE_SERVICE_ACCOUNT_KEY_FILE.
+ * Credentials come from a server-side secret file or environment variable.
+ * Only the account email is exposed to the owner.
  */
 import { readFileSync } from 'node:fs'
 import { SignJWT, importPKCS8 } from 'jose'
@@ -32,18 +32,22 @@ const SCOPE = 'https://www.googleapis.com/auth/spreadsheets'
 const API = 'https://sheets.googleapis.com/v4/spreadsheets'
 const DEFAULT_TOKEN_URI = 'https://oauth2.googleapis.com/token'
 
-export function readServiceAccountKey(path: string): ServiceAccountKey {
+export function readServiceAccountKey(path?: string, json?: string): ServiceAccountKey | null {
+  if (!path && !json) return null
   let parsed: unknown
   try {
-    parsed = JSON.parse(readFileSync(path, 'utf8'))
+    // Keep existing file-based installations on their original account.
+    parsed = JSON.parse(path ? readFileSync(path, 'utf8') : json!)
   } catch {
-    throw new AppError(500, 'GOOGLE_KEY_UNREADABLE', 'The Google service account key file could not be read. Check GOOGLE_SERVICE_ACCOUNT_KEY_FILE')
+    // JSON parser errors may contain parts of the private key.
+    const setting = path ? 'GOOGLE_SERVICE_ACCOUNT_KEY_FILE' : 'GOOGLE_SERVICE_ACCOUNT_JSON'
+    throw new AppError(500, 'GOOGLE_KEY_UNREADABLE', 'Unable to read the Google service account. Check ' + setting)
   }
-  const key = parsed as Partial<ServiceAccountKey>
-  if (typeof key.client_email !== 'string' || typeof key.private_key !== 'string') {
-    throw new AppError(500, 'GOOGLE_KEY_INVALID', 'The Google key file is not a service account key (it needs client_email and private_key)')
+  const key = parsed as Partial<ServiceAccountKey> | null
+  if (typeof key?.client_email !== 'string' || !key.client_email.trim() || typeof key.private_key !== 'string' || !key.private_key.trim()) {
+    throw new AppError(500, 'GOOGLE_KEY_INVALID', 'A Google service account needs client_email and private_key')
   }
-  return { client_email: key.client_email, private_key: key.private_key, ...(key.token_uri ? { token_uri: key.token_uri } : {}) }
+  return { client_email: key.client_email, private_key: key.private_key }
 }
 
 /** Quotes a tab title for A1 notation: 'Rent due'!A1 */

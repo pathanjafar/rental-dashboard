@@ -3,7 +3,7 @@ import { extractSpreadsheetId } from '@rental/shared'
 import { importSPKI, jwtVerify } from 'jose'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppError } from '../src/lib/errors'
-import { GoogleSheetsClient, type Cell, type SheetsClient } from '../src/modules/google-sheets/sheets.client'
+import { GoogleSheetsClient, readServiceAccountKey, type Cell, type SheetsClient } from '../src/modules/google-sheets/sheets.client'
 import { scheduledSync, setSheetsClientForTests } from '../src/modules/google-sheets/sheets.service'
 import { api, as, createStaffTrio, pay, prisma, resetDb, setNow, setToday, standardTenancy, url, type Session } from './helpers'
 
@@ -200,6 +200,25 @@ describe('automatic sync', () => {
     expect(await scheduledSync()).toBe(false) // only 5 minutes later
     setNow('2026-11-15T06:15:00Z')
     expect(await scheduledSync()).toBe(true)
+  })
+})
+
+describe('Google Sheets credentials', () => {
+  it('keeps Sheets disabled when neither credential source is configured', () => {
+    expect(readServiceAccountKey()).toBeNull()
+  })
+
+  it('reads the email and multiline key from a server secret', () => {
+    const key = { client_email: 'svc@proj.iam.gserviceaccount.com', private_key: 'line1\nline2\n' }
+    expect(readServiceAccountKey(undefined, JSON.stringify({ ...key, project_id: 'proj' }))).toEqual(key)
+  })
+
+  it('does not expose malformed credentials or fall back from an explicitly selected file', () => {
+    const invalid = 'sensitive-value'
+    expect(() => readServiceAccountKey(undefined, invalid)).toThrow(/Check GOOGLE_SERVICE_ACCOUNT_JSON$/)
+    expect(() => readServiceAccountKey(undefined, invalid)).not.toThrow(invalid)
+    expect(() => readServiceAccountKey(undefined, 'null')).toThrow(/client_email/)
+    expect(() => readServiceAccountKey('missing-credentials.json', '{}')).toThrow(/GOOGLE_SERVICE_ACCOUNT_KEY_FILE/)
   })
 })
 

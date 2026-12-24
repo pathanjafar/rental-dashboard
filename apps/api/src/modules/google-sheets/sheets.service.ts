@@ -40,8 +40,10 @@ export function setSheetsClientForTests(client: SheetsClient | null | undefined)
 
 function client(): SheetsClient | null {
   if (clientOverride !== undefined) return clientOverride
-  if (!env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE) return null
-  cachedClient ??= new GoogleSheetsClient(readServiceAccountKey(env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE))
+  if (cachedClient === undefined) {
+    const key = readServiceAccountKey(env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE, env.GOOGLE_SERVICE_ACCOUNT_JSON)
+    cachedClient = key ? new GoogleSheetsClient(key) : null
+  }
   return cachedClient
 }
 
