@@ -31,7 +31,7 @@ export function TenantsPage() {
       />
       <Toolbar>
         <SearchInput value={search} onChange={(v) => (setSearch(v), setPage(1))} placeholder="Search by name, phone or email" />
-        <Select value={active} onChange={(e) => (setActive(e.target.value), setPage(1))} className="w-40" aria-label="Status">
+        <Select value={active} onChange={(e) => (setActive(e.target.value), setPage(1))} className="sm:w-40" aria-label="Status">
           <option value="true">Active</option>
           <option value="false">Inactive</option>
           <option value="">All</option>

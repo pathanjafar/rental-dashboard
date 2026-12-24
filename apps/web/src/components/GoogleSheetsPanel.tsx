@@ -121,7 +121,7 @@ function Connected({ status }: { status: GoogleSheetsStatusDto }) {
             <p className="text-[13px] text-ink-3">
               {Object.entries(status.rowCounts)
                 .map(([tab, n]) => `${tab} ${n}`)
-                .join(' · ')}
+                .join(', ')}
             </p>
           )}
           <p className="text-[13px] text-ink-3">The app rewrites its own tabs each time. Tabs you add yourself are left alone. Tenant ID numbers are never copied.</p>

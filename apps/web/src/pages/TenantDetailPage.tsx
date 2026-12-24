@@ -198,11 +198,11 @@ function Ledger({ tenantId }: { tenantId: string }) {
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-[13px] text-ink-2">
           <span className="mb-1 block font-medium">From</span>
-          <Input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="w-40" />
+          <Input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="sm:w-40" />
         </label>
         <label className="text-[13px] text-ink-2">
           <span className="mb-1 block font-medium">To</span>
-          <Input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="w-40" />
+          <Input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="sm:w-40" />
         </label>
         <div className="ml-auto flex flex-wrap gap-2">
           {can('obligations.override') && (
@@ -411,7 +411,7 @@ function Behaviour({ tenantId }: { tenantId: string }) {
       <Async query={summary}>
         {(s) => (
           <Panel title="Reliability">
-            <div className="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <div>
                 {s.reliabilityScore === null ? (
                   <p className="text-sm text-ink-2">A score appears once this tenant has three rents that are either fully paid or overdue. So far there {s.assessedCount === 1 ? 'is 1' : `are ${s.assessedCount}`}.</p>

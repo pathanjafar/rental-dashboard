@@ -99,7 +99,7 @@ export function LeaseNewPage() {
   return (
     <>
       <PageHeader back={{ to: '/leases', label: 'Leases' }} title="New lease" subtitle="Places a tenant in a unit and sets the rent and when it falls due." />
-      <form onSubmit={submit} noValidate className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-4">
           <Panel title="Who and where">
             <div className="grid gap-3 sm:grid-cols-2">

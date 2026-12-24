@@ -12,13 +12,18 @@ import { Link } from 'react-router'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { BEHAVIOUR_LABELS, OBLIGATION_STATUS_LABELS } from '@rental/shared'
 import { STATUS_TONE, money, moneyCompact, monthLabel } from '../lib/format'
-import { EmptyState, Panel, Pill, cx } from './ui'
+import { DataTable, EmptyState, Money, Panel, Pill, cx } from './ui'
 
 const SERIES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'] as const
+// Money keeps its colours on every chart: what came in, what was due to (a quiet
+// grey, since it is the yardstick and not a rival), and what is still owed.
+const RECEIVED = '#0f7a59'
+const EXPECTED = '#a9bab1'
+const OWED = '#eb6834'
 const OTHER = '#9aa5a0'
 const GRID = '#e6ebe8'
 const AXIS = '#b7c3bc'
-const MUTED = '#6d7a73'
+const MUTED = '#56655c'
 
 const rupees = (amount: string | null): number | null => (amount === null ? null : toMinor(amount) / 100)
 const tick = { fontSize: 12, fill: MUTED }
@@ -136,10 +141,10 @@ export function ExpectedVsCollected({ monthly }: { monthly: DashboardChartsDto['
   return (
     <ChartFrame
       title="Rent expected and collected, by month"
-      note="Expected by due date · collected by payment date"
+      note="Expected by due date, collected by payment date"
       legend={[
-        { label: 'Expected', color: SERIES[0] },
-        { label: 'Collected', color: SERIES[1] },
+        { label: 'Expected', color: EXPECTED },
+        { label: 'Collected', color: RECEIVED },
       ]}
       empty={empty}
       table={<MiniTable head={['Month', 'Expected', 'Collected']} rows={monthly.map((m) => [monthLabel(m.month), money(m.expected), money(m.collected)])} />}
@@ -150,8 +155,8 @@ export function ExpectedVsCollected({ monthly }: { monthly: DashboardChartsDto['
           <XAxis dataKey="month" tick={tick} tickLine={false} axisLine={{ stroke: AXIS }} interval="preserveStartEnd" />
           <YAxis tick={tick} tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => moneyCompact(v * 100)} />
           <Tooltip content={<MoneyTooltip />} cursor={{ fill: '#0f1f190d' }} />
-          <Bar dataKey="Expected" fill={SERIES[0]} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
-          <Bar dataKey="Collected" fill={SERIES[1]} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+          <Bar dataKey="Expected" fill={EXPECTED} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+          <Bar dataKey="Collected" fill={RECEIVED} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </ChartFrame>
@@ -180,7 +185,7 @@ export function OutstandingTrend({ monthly }: { monthly: DashboardChartsDto['mon
           <Tooltip content={<MoneyTooltip />} cursor={{ stroke: AXIS }} />
           <Line
             dataKey="Outstanding"
-            stroke={SERIES[0]}
+            stroke={OWED}
             strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -189,7 +194,7 @@ export function OutstandingTrend({ monthly }: { monthly: DashboardChartsDto['mon
             // Only the latest point is marked and labelled; the tooltip and table carry the rest.
             dot={(props: { cx?: number; cy?: number; index?: number }) =>
               props.index === lastIndex && props.cx !== undefined && props.cy !== undefined ? (
-                <circle key="end" cx={props.cx} cy={props.cy} r={4.5} fill={SERIES[0]} stroke="#ffffff" strokeWidth={2} />
+                <circle key="end" cx={props.cx} cy={props.cy} r={4.5} fill={OWED} stroke="#ffffff" strokeWidth={2} />
               ) : (
                 <g key={props.index} />
               )
@@ -287,7 +292,7 @@ export function IncomeByProperty({ rows }: { rows: DashboardChartsDto['propertyI
           <XAxis type="number" hide />
           <YAxis type="category" dataKey="name" tick={{ fontSize: 13, fill: '#44534c' }} tickLine={false} axisLine={{ stroke: AXIS }} width={120} />
           <Tooltip content={<MoneyTooltip />} cursor={{ fill: '#0f1f190d' }} />
-          <Bar dataKey="Collected" fill={SERIES[0]} radius={[0, 4, 4, 0]} maxBarSize={18} isAnimationActive={false}>
+          <Bar dataKey="Collected" fill={RECEIVED} radius={[0, 4, 4, 0]} maxBarSize={18} isAnimationActive={false}>
             {data.map((d) => (
               <Cell key={d.name} />
             ))}
@@ -305,8 +310,8 @@ export function IncomeByProperty({ rows }: { rows: DashboardChartsDto['propertyI
 export function Meter({ value, max = 100, label }: { value: number; max?: number; label: string }) {
   const pct = max === 0 ? 0 : Math.max(0, Math.min(100, (value / max) * 100))
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-[#cde2fb]" role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-label={label}>
-      <div className="h-full rounded-full bg-s1" style={{ width: `${pct}%` }} />
+    <div className="h-2 w-full overflow-hidden rounded-full bg-received-track" role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-label={label}>
+      <div className="h-full rounded-full bg-received" style={{ width: `${pct}%` }} />
     </div>
   )
 }
@@ -325,7 +330,7 @@ export function OccupancyList({ rows }: { rows: DashboardChartsDto['occupancy'] 
                   {row.name}
                 </Link>
                 <span className="num whitespace-nowrap text-ink-2">
-                  {row.occupied} of {row.total} let{row.total > 0 ? ` · ${row.rate}%` : ''}
+                  {row.occupied} of {row.total} let{row.total > 0 ? `, ${row.rate}%` : ''}
                 </span>
               </div>
               <Meter value={row.occupied} max={row.total} label={`${row.name}: ${row.occupied} of ${row.total} units let`} />
@@ -375,7 +380,7 @@ export function ScoreMeter({ score }: { score: number | null }) {
   if (score === null) return <span className="text-[13px] text-ink-3">Not enough history</span>
   return (
     <div className="flex items-center gap-2">
-      <span className="num w-7 text-right font-semibold">{score}</span>
+      <span className="score num w-7 text-right font-semibold">{score}</span>
       <div className="w-24">
         <Meter value={score} label={`Reliability score ${score} out of 100`} />
       </div>
@@ -398,45 +403,28 @@ export function BehaviourLabels({ labels }: { labels: TenantAnalyticsDto['labels
 
 export function TenantPerformance({ rows }: { rows: TenantAnalyticsDto[] }) {
   return (
-    <Panel title="Tenants needing attention" actions={<Link to="/analytics" className="text-[13px] font-medium text-brand hover:underline">All tenants</Link>}>
-      {rows.length === 0 ? (
-        <EmptyState title="No tenant has enough payment history to score yet" body="A score appears once a tenant has three rents that are either paid or overdue." />
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="ledger text-sm">
-            <thead>
-              <tr>
-                <th>Tenant</th>
-                <th>Reliability</th>
-                <th className="right">On time</th>
-                <th className="right">Outstanding</th>
-                <th>Assessment</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.tenantId}>
-                  <td>
-                    <Link to={`/tenants/${row.tenantId}`} className="font-medium hover:text-brand hover:underline">
-                      {row.fullName}
-                    </Link>
-                  </td>
-                  <td>
-                    <ScoreMeter score={row.reliabilityScore} />
-                  </td>
-                  <td className="right num">
-                    {row.onTimeCount} of {row.assessedCount}
-                  </td>
-                  <td className="right num">{money(row.outstanding)}</td>
-                  <td>
-                    <BehaviourLabels labels={row.labels} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+    <Panel title="Tenant reliability, lowest first" flush actions={<Link to="/analytics" className="text-[13px] font-medium text-brand hover:underline">All tenants</Link>}>
+      <DataTable
+        rows={rows}
+        rowKey={(row) => row.tenantId}
+        empty={<EmptyState title="No tenant has enough payment history to score yet" body="A score appears once a tenant has three rents that are either paid or overdue." />}
+        columns={[
+          {
+            key: 'tenant',
+            header: 'Tenant',
+            phone: 'title',
+            cell: (row) => (
+              <Link to={`/tenants/${row.tenantId}`} className="font-medium hover:text-brand hover:underline">
+                {row.fullName}
+              </Link>
+            ),
+          },
+          { key: 'score', header: 'Reliability', cell: (row) => <ScoreMeter score={row.reliabilityScore} /> },
+          { key: 'ontime', header: 'On time', align: 'right', phone: 'meta', phoneLabel: 'Paid on time', cell: (row) => <span className="num">{`${row.onTimeCount} of ${row.assessedCount}`}</span> },
+          { key: 'out', header: 'Outstanding', align: 'right', phone: 'figure', phoneLabel: 'outstanding', cell: (row) => <Money value={row.outstanding} strong={row.outstanding !== '0.00'} /> },
+          { key: 'labels', header: 'Assessment', cell: (row) => <BehaviourLabels labels={row.labels} /> },
+        ]}
+      />
     </Panel>
   )
 }

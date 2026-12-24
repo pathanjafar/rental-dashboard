@@ -40,8 +40,7 @@ export function ReportsPage() {
 
   return (
     <>
-      <PageHeader title="Reports" subtitle="Download as Excel to work with the figures, or as PDF to print or share." />
-      <FilterBar value={filter} onChange={setFilter} />
+      <PageHeader title="Reports" subtitle="Download as Excel to work with the figures, or as PDF to print or share." filters={<FilterBar value={filter} onChange={setFilter} />} />
       {query === null && <Banner tone="info">Choose both a start and an end date.</Banner>}
 
       <Panel flush className="mb-4">
@@ -83,6 +82,7 @@ export function ReportsPage() {
                 {
                   key: 'unit',
                   header: 'Unit',
+                  phone: 'title',
                   cell: (r) => (
                     <>
                       <Link to={`/leases/${r.leaseId}`} className="font-medium hover:text-brand hover:underline">
@@ -104,9 +104,9 @@ export function ReportsPage() {
                   ),
                 },
                 { key: 'freq', header: 'Billed', wide: true, cell: (r) => r.frequency },
-                { key: 'rent', header: 'Rent', align: 'right', cell: (r) => <Money value={r.currentRent} /> },
+                { key: 'rent', header: 'Rent', align: 'right', phone: 'meta', phoneLabel: 'Rent', cell: (r) => <Money value={r.currentRent} /> },
                 { key: 'next', header: 'Next due', wide: true, cell: (r) => (r.nextDueDate ? date(r.nextDueDate) : <span className="text-ink-3">—</span>) },
-                { key: 'out', header: 'Outstanding', align: 'right', cell: (r) => <Money value={r.outstanding} strong={r.outstanding !== '0.00'} /> },
+                { key: 'out', header: 'Outstanding', align: 'right', phone: 'figure', phoneLabel: 'outstanding', cell: (r) => <Money value={r.outstanding} strong={r.outstanding !== '0.00'} /> },
                 { key: 'dep', header: 'Deposit held', align: 'right', wide: true, cell: (r) => <Money value={r.depositHeld} /> },
               ]}
             />

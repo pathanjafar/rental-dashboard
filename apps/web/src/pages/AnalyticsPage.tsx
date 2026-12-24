@@ -2,7 +2,7 @@ import { BEHAVIOUR_LABELS, type BehaviourLabel, type TenantAnalyticsDto } from '
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BehaviourLabels, ScoreMeter } from '../components/charts'
-import { Async, DataTable, EmptyState, Money, PageHeader, Pagination, Panel, SearchInput, Select, Toolbar, useDebounced } from '../components/ui'
+import { Async, DataTable, EmptyState, Filters, Money, PageHeader, Pagination, Panel, SearchInput, Select, Toolbar, useDebounced } from '../components/ui'
 import { useList } from '../lib/hooks'
 
 const LABELS = Object.keys(BEHAVIOUR_LABELS) as BehaviourLabel[]
@@ -24,20 +24,22 @@ export function AnalyticsPage() {
       />
       <Toolbar>
         <SearchInput value={search} onChange={(v) => (setSearch(v), setPage(1))} placeholder="Search by name or phone" />
-        <Select value={label} onChange={(e) => (setLabel(e.target.value), setPage(1))} className="w-56" aria-label="Assessment">
-          <option value="">Any assessment</option>
-          {LABELS.map((l) => (
-            <option key={l} value={l}>
-              {BEHAVIOUR_LABELS[l]}
-            </option>
-          ))}
-        </Select>
-        <Select value={sort} onChange={(e) => setSort(e.target.value)} className="w-52" aria-label="Sort">
-          <option value="score">Lowest score first</option>
-          <option value="-score">Highest score first</option>
-          <option value="outstanding">Most outstanding first</option>
-          <option value="name">Name</option>
-        </Select>
+        <Filters active={label ? 1 : 0}>
+          <Select value={label} onChange={(e) => (setLabel(e.target.value), setPage(1))} className="sm:w-60" aria-label="Assessment">
+            <option value="">Any assessment</option>
+            {LABELS.map((l) => (
+              <option key={l} value={l}>
+                {BEHAVIOUR_LABELS[l]}
+              </option>
+            ))}
+          </Select>
+          <Select value={sort} onChange={(e) => setSort(e.target.value)} className="sm:w-52" aria-label="Sort">
+            <option value="score">Lowest score first</option>
+            <option value="-score">Highest score first</option>
+            <option value="outstanding">Most outstanding first</option>
+            <option value="name">Name</option>
+          </Select>
+        </Filters>
       </Toolbar>
       <Panel flush>
         <Async query={tenants}>
@@ -52,6 +54,7 @@ export function AnalyticsPage() {
                   {
                     key: 'name',
                     header: 'Tenant',
+                    phone: 'title',
                     cell: (t) => (
                       <>
                         <span className="font-medium">{t.fullName}</span>
@@ -60,11 +63,11 @@ export function AnalyticsPage() {
                     ),
                   },
                   { key: 'score', header: 'Reliability', cell: (t) => <ScoreMeter score={t.reliabilityScore} /> },
-                  { key: 'ontime', header: 'On time', align: 'right', cell: (t) => <span className="num">{t.assessedCount ? `${t.onTimeCount} of ${t.assessedCount}` : '—'}</span> },
+                  { key: 'ontime', header: 'On time', align: 'right', phone: 'meta', phoneLabel: 'Paid on time', cell: (t) => <span className="num">{t.assessedCount ? `${t.onTimeCount} of ${t.assessedCount}` : '—'}</span> },
                   { key: 'delay', header: 'Avg delay', align: 'right', wide: true, cell: (t) => <span className="num">{t.assessedCount ? `${t.averageDelayDays} d` : '—'}</span> },
                   { key: 'streak', header: 'Late in a row', align: 'right', wide: true, cell: (t) => <span className="num">{t.consecutiveLate}</span> },
-                  { key: 'out', header: 'Outstanding', align: 'right', cell: (t) => <Money value={t.outstanding} strong={t.outstanding !== '0.00'} /> },
-                  { key: 'labels', header: 'Assessment', wide: true, cell: (t) => <BehaviourLabels labels={t.labels} /> },
+                  { key: 'out', header: 'Outstanding', align: 'right', phone: 'figure', phoneLabel: 'outstanding', cell: (t) => <Money value={t.outstanding} strong={t.outstanding !== '0.00'} /> },
+                  { key: 'labels', header: 'Assessment', wide: true, phone: 'meta', cell: (t) => <BehaviourLabels labels={t.labels} /> },
                 ]}
               />
               <Pagination meta={result.meta} onPage={setPage} />

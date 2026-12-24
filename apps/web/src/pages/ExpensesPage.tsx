@@ -2,7 +2,7 @@ import { EXPENSE_SCOPES, PAYMENT_METHODS, createExpenseSchema, type ExpenseCateg
 import { Download, Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Attachments } from '../components/Attachments'
-import { Async, Banner, Button, ConfirmDialog, DataTable, EmptyState, Field, Input, Modal, Money, PageHeader, Pagination, Panel, Pill, SearchInput, Select, Textarea, Toolbar, useDebounced, useToast } from '../components/ui'
+import { Async, Banner, Button, ConfirmDialog, DataTable, DateRange, EmptyState, Field, Filters, Input, Modal, Money, PageHeader, Pagination, Panel, Pill, SearchInput, Select, Textarea, Toolbar, useDebounced, useToast } from '../components/ui'
 import { api, download, errorMessage } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { METHOD_LABELS, date, todayLocal, currencySymbol } from '../lib/format'
@@ -55,30 +55,25 @@ export function ExpensesPage() {
       />
       <Toolbar>
         <SearchInput value={search} onChange={(v) => (setSearch(v), reset())} placeholder="Search title, vendor or notes" />
-        <Select value={categoryId} onChange={(e) => (setCategoryId(e.target.value), reset())} className="w-44" aria-label="Category">
-          <option value="">All categories</option>
-          {categories.data?.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-        <Select value={propertyId} onChange={(e) => (setPropertyId(e.target.value), reset())} className="w-48" aria-label="Property">
-          <option value="">All properties</option>
-          {properties.data?.data.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </Select>
-        <label className="flex items-center gap-2 text-[13px] text-ink-2">
-          From
-          <Input type="date" value={from} max={to || undefined} onChange={(e) => (setFrom(e.target.value), reset())} className="w-40" />
-        </label>
-        <label className="flex items-center gap-2 text-[13px] text-ink-2">
-          to
-          <Input type="date" value={to} min={from || undefined} onChange={(e) => (setTo(e.target.value), reset())} className="w-40" />
-        </label>
+        <Filters active={[categoryId, propertyId, from, to].filter(Boolean).length}>
+          <Select value={categoryId} onChange={(e) => (setCategoryId(e.target.value), reset())} className="sm:w-44" aria-label="Category">
+            <option value="">All categories</option>
+            {categories.data?.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+          <Select value={propertyId} onChange={(e) => (setPropertyId(e.target.value), reset())} className="sm:w-48" aria-label="Property">
+            <option value="">All properties</option>
+            {properties.data?.data.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+          <DateRange from={from} to={to} onFrom={(v) => (setFrom(v), reset())} onTo={(v) => (setTo(v), reset())} />
+        </Filters>
       </Toolbar>
       <Panel flush>
         <Async query={expenses}>
@@ -94,6 +89,7 @@ export function ExpensesPage() {
                   {
                     key: 'title',
                     header: 'Expense',
+                    phone: 'title',
                     cell: (e) => (
                       <>
                         <span className="font-medium">{e.title}</span>
@@ -101,11 +97,12 @@ export function ExpensesPage() {
                       </>
                     ),
                   },
-                  { key: 'category', header: 'Category', wide: true, cell: (e) => e.category.name },
+                  { key: 'category', header: 'Category', wide: true, phone: 'meta', cell: (e) => e.category.name },
                   { key: 'vendor', header: 'Vendor', wide: true, cell: (e) => e.vendor ?? <span className="text-ink-3">—</span> },
                   {
                     key: 'amount',
                     header: 'Amount',
+                    phone: 'figure',
                     align: 'right',
                     cell: (e) => (
                       <span className={e.status === 'VOIDED' ? 'text-ink-3 line-through' : ''}>
@@ -207,7 +204,7 @@ function ExpenseDialog({ expense, categories, properties, allowGeneral, onClose 
         )
       }
     >
-      <div className={expense ? 'grid gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}>
+      <div className={expense ? 'grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}>
         <form id="expense-form" onSubmit={submit} noValidate>
           <fieldset disabled={readOnly} className="space-y-3">
             {expense?.status === 'VOIDED' && <Banner tone="warn">Voided: {expense.voidReason}</Banner>}

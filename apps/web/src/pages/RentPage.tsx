@@ -2,7 +2,7 @@ import { OBLIGATION_STATUSES, OBLIGATION_STATUS_LABELS, type ObligationDto, type
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PaymentDialog } from '../components/PaymentDialog'
-import { Async, Button, DataTable, EmptyState, Input, Money, PageHeader, Pagination, Panel, SearchInput, Select, StatusPill, Toolbar, useDebounced } from '../components/ui'
+import { Async, Button, DataTable, DateRange, EmptyState, Filters, Money, PageHeader, Pagination, Panel, SearchInput, Select, StatusPill, Toolbar, useDebounced } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { date } from '../lib/format'
 import { useList } from '../lib/hooks'
@@ -45,46 +45,39 @@ export function RentPage() {
     <>
       <PageHeader title="Rent due" subtitle="Every rent that has been raised, with what has been paid against it." />
       <Toolbar>
-        <div className="flex overflow-hidden rounded border border-rule-strong" role="group" aria-label="Show">
+        <div className="flex w-full overflow-hidden rounded border border-rule-strong sm:w-auto" role="group" aria-label="Show">
           {VIEWS.map((v) => (
             <button
               key={v.id}
               type="button"
               aria-pressed={!status && view === v.id}
               onClick={() => update('view', v.id)}
-              className={`h-10 border-r border-rule-strong px-3 text-sm font-medium last:border-r-0 ${!status && view === v.id ? 'bg-brand text-white' : 'bg-surface text-ink-2 hover:bg-sunken'}`}
+              className={`h-10 flex-1 border-r border-rule-strong px-2 text-sm font-medium whitespace-nowrap last:border-r-0 sm:flex-none sm:px-3 ${!status && view === v.id ? 'bg-brand text-white' : 'bg-surface text-ink-2 hover:bg-sunken'}`}
             >
               {v.label}
             </button>
           ))}
         </div>
-        <Select value={status} onChange={(e) => update('status', e.target.value)} className="w-44" aria-label="Exact status">
-          <option value="">Any status</option>
-          {OBLIGATION_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {OBLIGATION_STATUS_LABELS[s]}
-            </option>
-          ))}
-        </Select>
-        <Select value={propertyId} onChange={(e) => update('propertyId', e.target.value)} className="w-48" aria-label="Property">
-          <option value="">All properties</option>
-          {properties.data?.data.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </Select>
-      </Toolbar>
-      <Toolbar>
         <SearchInput value={search} onChange={(v) => (setSearch(v), setPage(1))} placeholder="Search by tenant or unit" />
-        <label className="flex items-center gap-2 text-[13px] text-ink-2">
-          Due from
-          <Input type="date" value={from} max={to || undefined} onChange={(e) => update('from', e.target.value)} className="w-40" />
-        </label>
-        <label className="flex items-center gap-2 text-[13px] text-ink-2">
-          to
-          <Input type="date" value={to} min={from || undefined} onChange={(e) => update('to', e.target.value)} className="w-40" />
-        </label>
+        <Filters active={[status, propertyId, from, to].filter(Boolean).length}>
+          <Select value={status} onChange={(e) => update('status', e.target.value)} className="sm:w-44" aria-label="Exact status">
+            <option value="">Any status</option>
+            {OBLIGATION_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {OBLIGATION_STATUS_LABELS[s]}
+              </option>
+            ))}
+          </Select>
+          <Select value={propertyId} onChange={(e) => update('propertyId', e.target.value)} className="sm:w-48" aria-label="Property">
+            <option value="">All properties</option>
+            {properties.data?.data.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+          <DateRange label="Due from" from={from} to={to} onFrom={(v) => update('from', v)} onTo={(v) => update('to', v)} />
+        </Filters>
       </Toolbar>
 
       <Panel flush>
@@ -99,6 +92,7 @@ export function RentPage() {
                   {
                     key: 'tenant',
                     header: 'Tenant',
+                    phone: 'title',
                     cell: (o) => (
                       <>
                         <Link to={`/tenants/${o.tenant.id}`} className="font-medium hover:text-brand hover:underline">
@@ -113,22 +107,25 @@ export function RentPage() {
                   {
                     key: 'due',
                     header: 'Due',
+                    phone: 'meta',
+                    phoneLabel: 'Due',
                     cell: (o) => (
                       <>
                         <span className="num whitespace-nowrap">{date(o.dueDate)}</span>
-                        {o.daysOverdue > 0 && <span className="block text-[12.5px] text-critical-ink">{o.daysOverdue} days overdue</span>}
-                        {o.lateDaysBeyondGrace !== null && o.lateDaysBeyondGrace > 0 && <span className="block text-[12.5px] text-ink-3">paid {o.lateDaysBeyondGrace} days late</span>}
+                        {o.daysOverdue > 0 && <span className="block text-[12.5px] text-critical-ink">{o.daysOverdue} day{o.daysOverdue === 1 ? '' : 's'} overdue</span>}
+                        {o.lateDaysBeyondGrace !== null && o.lateDaysBeyondGrace > 0 && <span className="block text-[12.5px] text-ink-3">paid {o.lateDaysBeyondGrace} day{o.lateDaysBeyondGrace === 1 ? '' : 's'} late</span>}
                       </>
                     ),
                   },
                   { key: 'period', header: 'Period', wide: true, cell: (o) => `${date(o.periodStart)} to ${date(o.periodEnd)}` },
                   { key: 'expected', header: 'Rent', align: 'right', wide: true, cell: (o) => <Money value={o.expectedAmount} /> },
                   { key: 'paid', header: 'Paid', align: 'right', wide: true, cell: (o) => <Money value={o.paidAmount} /> },
-                  { key: 'out', header: 'Outstanding', align: 'right', cell: (o) => <Money value={o.outstandingAmount} strong={o.outstandingAmount !== '0.00'} /> },
+                  { key: 'out', header: 'Outstanding', align: 'right', phone: 'figure', phoneLabel: 'outstanding', cell: (o) => <Money value={o.outstandingAmount} strong={o.outstandingAmount !== '0.00'} /> },
                   { key: 'status', header: 'Status', cell: (o) => <StatusPill status={o.status} overdue={o.isOverdue} /> },
                   {
                     key: 'pay',
                     header: '',
+                    phone: 'action',
                     align: 'right',
                     cell: (o) =>
                       o.outstandingAmount !== '0.00' && can('payments.record') ? (
@@ -144,7 +141,7 @@ export function RentPage() {
           )}
         </Async>
       </Panel>
-      {paying && <PaymentDialog leaseId={paying.leaseId} obligationId={paying.id} onClose={() => setPaying(null)} />}
+      {paying && <PaymentDialog leaseId={paying.leaseId} obligationIds={[paying.id]} onClose={() => setPaying(null)} />}
     </>
   )
 }

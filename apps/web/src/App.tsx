@@ -51,45 +51,57 @@ interface NavItem {
   permission?: Permission
 }
 
-const NAV: NavItem[] = [
-  { to: '/', label: 'Overview', icon: <LayoutDashboard size={18} aria-hidden /> },
-  { to: '/rent', label: 'Rent due', icon: <ClipboardList size={18} aria-hidden />, permission: 'obligations.view' },
-  { to: '/payments', label: 'Payments', icon: <Banknote size={18} aria-hidden />, permission: 'payments.view' },
-  { to: '/tenants', label: 'Tenants', icon: <Users size={18} aria-hidden />, permission: 'tenants.view' },
-  { to: '/properties', label: 'Properties', icon: <Building2 size={18} aria-hidden />, permission: 'properties.view' },
-  { to: '/leases', label: 'Leases', icon: <ScrollText size={18} aria-hidden />, permission: 'leases.view' },
-  { to: '/expenses', label: 'Expenses', icon: <Receipt size={18} aria-hidden />, permission: 'expenses.view' },
-  { to: '/analytics', label: 'Payment behaviour', icon: <BarChart3 size={18} aria-hidden />, permission: 'analytics.view' },
-  { to: '/reports', label: 'Reports', icon: <FileText size={18} aria-hidden />, permission: 'reports.view' },
-  { to: '/users', label: 'Staff', icon: <UserCog size={18} aria-hidden />, permission: 'users.manage' },
-  { to: '/audit', label: 'Audit log', icon: <History size={18} aria-hidden />, permission: 'audit.view' },
-  { to: '/settings', label: 'Settings', icon: <Settings size={18} aria-hidden /> },
+/** In three groups: the daily round, the records behind it, and looking back or administering. */
+const NAV_GROUPS: NavItem[][] = [
+  [
+    { to: '/', label: 'Overview', icon: <LayoutDashboard size={18} aria-hidden /> },
+    { to: '/rent', label: 'Rent due', icon: <ClipboardList size={18} aria-hidden />, permission: 'obligations.view' },
+    { to: '/payments', label: 'Payments', icon: <Banknote size={18} aria-hidden />, permission: 'payments.view' },
+  ],
+  [
+    { to: '/tenants', label: 'Tenants', icon: <Users size={18} aria-hidden />, permission: 'tenants.view' },
+    { to: '/properties', label: 'Properties', icon: <Building2 size={18} aria-hidden />, permission: 'properties.view' },
+    { to: '/leases', label: 'Leases', icon: <ScrollText size={18} aria-hidden />, permission: 'leases.view' },
+    { to: '/expenses', label: 'Expenses', icon: <Receipt size={18} aria-hidden />, permission: 'expenses.view' },
+  ],
+  [
+    { to: '/analytics', label: 'Payment behaviour', icon: <BarChart3 size={18} aria-hidden />, permission: 'analytics.view' },
+    { to: '/reports', label: 'Reports', icon: <FileText size={18} aria-hidden />, permission: 'reports.view' },
+    { to: '/users', label: 'Staff', icon: <UserCog size={18} aria-hidden />, permission: 'users.manage' },
+    { to: '/audit', label: 'Audit log', icon: <History size={18} aria-hidden />, permission: 'audit.view' },
+    { to: '/settings', label: 'Settings', icon: <Settings size={18} aria-hidden /> },
+  ],
 ]
 
 const MOBILE_TABS = ['/', '/rent', '/tenants']
 
-function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+function NavList({ groups, onNavigate }: { groups: NavItem[][]; onNavigate?: () => void }) {
   return (
-    <ul className="space-y-0.5">
-      {items.map((item) => (
-        <li key={item.to}>
-          <NavLink
-            to={item.to}
-            end={item.to === '/'}
-            {...(onNavigate ? { onClick: onNavigate } : {})}
-            className={({ isActive }) =>
-              cx(
-                'flex items-center gap-3 rounded px-3 py-2 text-sm font-medium',
-                isActive ? 'bg-white/14 text-white' : 'text-white/72 hover:bg-white/8 hover:text-white',
-              )
-            }
-          >
-            {item.icon}
-            {item.label}
-          </NavLink>
-        </li>
+    <div className="divide-y divide-white/15">
+      {groups.map((items) => (
+        <ul key={items[0]?.to} className="space-y-0.5 py-2.5 first:pt-0">
+          {items.map((item) => (
+            <li key={item.to}>
+              <NavLink
+                to={item.to}
+                end={item.to === '/'}
+                {...(onNavigate ? { onClick: onNavigate } : {})}
+                className={({ isActive }) =>
+                  cx(
+                    // The open page is an index tab: cut from the same paper as the page beside it.
+                    'flex items-center gap-3 rounded-l px-3 py-2 text-[15px] leading-tight font-medium',
+                    isActive ? 'bg-plane text-brand-strong' : 'text-white/80 hover:bg-white/10 hover:text-white',
+                  )
+                }
+              >
+                {item.icon}
+                {item.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
       ))}
-    </ul>
+    </div>
   )
 }
 
@@ -100,8 +112,8 @@ function Shell({ children }: { children: ReactNode }) {
   if (settings.data) setDisplayCurrency(settings.data.currency)
   const [paying, setPaying] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const items = NAV.filter((item) => !item.permission || can(item.permission))
-  const tabs = items.filter((item) => MOBILE_TABS.includes(item.to))
+  const groups = NAV_GROUPS.map((items) => items.filter((item) => !item.permission || can(item.permission))).filter((items) => items.length > 0)
+  const tabs = groups.flat().filter((item) => MOBILE_TABS.includes(item.to))
   const canPay = can('payments.record')
 
   const account = (
@@ -121,7 +133,7 @@ function Shell({ children }: { children: ReactNode }) {
       <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col bg-brand py-4 lg:flex">
         <div className="mb-4 flex items-center gap-2 px-5">
           <Wallet size={20} className="text-white" aria-hidden />
-          <span className="text-[17px] font-semibold tracking-tight text-white">Rent Register</span>
+          <span className="figure text-[23px] leading-none font-bold text-white">Rent Register</span>
         </div>
         {canPay && (
           <div className="mb-3 px-3">
@@ -135,15 +147,15 @@ function Shell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
-        <nav className="flex-1 overflow-y-auto px-3" aria-label="Main">
-          <NavList items={items} />
+        <nav className="flex-1 overflow-y-auto pl-3" aria-label="Main">
+          <NavList groups={groups} />
         </nav>
         {account}
       </aside>
 
       {/* Phone: a slim title bar, and the frequent destinations along the bottom. */}
       <header className="sticky top-0 z-30 flex h-[calc(3rem+env(safe-area-inset-top))] items-center justify-between bg-brand px-4 pt-[env(safe-area-inset-top)] lg:hidden">
-        <span className="flex items-center gap-2 font-semibold text-white">
+        <span className="figure flex items-center gap-2 text-xl leading-none font-bold text-white">
           <Wallet size={18} aria-hidden />
           Rent Register
         </span>
@@ -161,8 +173,8 @@ function Shell({ children }: { children: ReactNode }) {
                 <X size={20} aria-hidden />
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto px-3" aria-label="Main">
-              <NavList items={items} onNavigate={() => setMenuOpen(false)} />
+            <nav className="flex-1 overflow-y-auto pl-3" aria-label="Main">
+              <NavList groups={groups} onNavigate={() => setMenuOpen(false)} />
             </nav>
             <HomeScreenButton menu />
             {account}

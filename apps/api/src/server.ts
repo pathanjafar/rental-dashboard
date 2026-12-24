@@ -1,5 +1,6 @@
 import { createApp } from './app'
 import { env } from './config/env'
+import { startKeepAwake } from './lib/keep-awake'
 import { logger } from './lib/logger'
 import { prisma } from './lib/prisma'
 import { purgeExpiredRefreshTokens } from './modules/auth/auth.service'
@@ -48,6 +49,9 @@ void rollObligationsForward()
 // sheet mirror runs when its 15-minute interval has passed.
 const generationTimer = setInterval(() => void rollObligationsForward(), 5 * 60 * 1000)
 generationTimer.unref()
+
+// Render's free plan stops an app that gets no requests for 15 minutes.
+startKeepAwake(env.RENDER_EXTERNAL_URL)
 
 let shuttingDown = false
 

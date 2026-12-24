@@ -189,7 +189,7 @@ function UserDialog({ id, onClose }: { id: string; onClose: () => void }) {
                 <div>
                   <p className="text-lg font-semibold">{u.name}</p>
                   <p className="text-sm text-ink-2">
-                    {u.email} · {ROLE_LABELS[u.role]} · <Pill tone={u.isActive ? 'good' : 'neutral'}>{u.isActive ? 'Active' : 'Deactivated'}</Pill>
+                    {u.email}, {ROLE_LABELS[u.role]} <Pill tone={u.isActive ? 'good' : 'neutral'}>{u.isActive ? 'Active' : 'Deactivated'}</Pill>
                   </p>
                 </div>
                 {!isOwner && (

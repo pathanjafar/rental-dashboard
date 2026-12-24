@@ -1,6 +1,6 @@
 import { OBLIGATION_STATUS_LABELS, type ObligationStatus, type PageMeta } from '@rental/shared'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Inbox, Loader2, Search, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ChevronLeft, ChevronRight, Inbox, Loader2, Search, SlidersHorizontal, X } from 'lucide-react'
 import {
   createContext,
   useCallback,
@@ -105,7 +105,7 @@ export function Input({ className, invalid, ...rest }: InputHTMLAttributes<HTMLI
 
 export function Select({ className, children, invalid, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) {
   return (
-    <select className={cx(CONTROL, 'h-10 pr-8', invalid && 'border-critical', className)} aria-invalid={invalid || undefined} {...rest}>
+    <select className={cx(CONTROL, 'select h-10 pr-8', invalid && 'border-critical', className)} aria-invalid={invalid || undefined} {...rest}>
       {children}
     </select>
   )
@@ -143,7 +143,7 @@ export function useDebounced<T>(value: T, ms = 300): T {
 
 // ───────────────────────── Layout pieces ─────────────────────────
 
-export function PageHeader({ title, subtitle, actions, back }: { title: string; subtitle?: ReactNode; actions?: ReactNode; back?: { to: string; label: string } }) {
+export function PageHeader({ title, subtitle, actions, filters, back }: { title: string; subtitle?: ReactNode; actions?: ReactNode; /** Controls that decide what the whole page shows. Beside the title, or under it on a phone. */ filters?: ReactNode; back?: { to: string; label: string } }) {
   return (
     <header className="mb-5">
       {back && (
@@ -154,10 +154,11 @@ export function PageHeader({ title, subtitle, actions, back }: { title: string; 
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-ink">{title}</h1>
-          {subtitle && <div className="mt-1 text-sm text-ink-2">{subtitle}</div>}
+          <h1 className="text-[34px] leading-none font-bold text-ink">{title}</h1>
+          {subtitle && <div className="mt-1.5 max-w-[72ch] text-[15px] text-ink-2">{subtitle}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {filters && <div className="w-full sm:w-auto">{filters}</div>}
       </div>
     </header>
   )
@@ -165,20 +166,56 @@ export function PageHeader({ title, subtitle, actions, back }: { title: string; 
 
 export function Panel({ title, actions, children, flush, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; flush?: boolean; className?: string }) {
   return (
-    <section className={cx('rounded-md border border-rule bg-surface', className)}>
+    <section className={cx('overflow-hidden rounded-sm bg-surface', flush && 'flush', className)}>
       {(title || actions) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule px-4 py-3">
-          <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5 pb-1.5">
+          <h2 className="text-[20px] leading-tight font-semibold text-ink">{title}</h2>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
-      <div className={flush ? '' : 'p-4'}>{children}</div>
+      <div className={flush ? '' : title || actions ? 'px-4 pt-2 pb-4' : 'p-4'}>{children}</div>
     </section>
   )
 }
 
 export function Toolbar({ children }: { children: ReactNode }) {
   return <div className="mb-3 flex flex-wrap items-center gap-2">{children}</div>
+}
+
+/**
+ * The less-used filters of a toolbar. In line on a wide screen; on a phone they
+ * fold behind one button, so the list itself starts near the top of the screen.
+ * `active` counts the ones in use, so a folded filter is never a hidden surprise.
+ */
+export function Filters({ active, children }: { active: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return (
+    <>
+      <Button className="w-full md:hidden" icon={<SlidersHorizontal size={15} aria-hidden />} aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
+        {active > 0 ? `Filters (${active} on)` : 'Filters'}
+      </Button>
+      <div id={id} className={cx(open ? 'flex w-full flex-wrap gap-2' : 'hidden', 'md:contents')}>
+        {children}
+      </div>
+    </>
+  )
+}
+
+export function DateRange({ from, to, onFrom, onTo, label = 'From' }: { from: string; to: string; onFrom: (value: string) => void; onTo: (value: string) => void; label?: string }) {
+  const field = 'flex min-w-0 flex-1 flex-col gap-1 text-[13px] whitespace-nowrap text-ink-2 sm:flex-none sm:flex-row sm:items-center sm:gap-2'
+  return (
+    <div className="flex w-full gap-2 sm:w-auto">
+      <label className={field}>
+        {label}
+        <Input type="date" value={from} max={to || undefined} onChange={(e) => onFrom(e.target.value)} className="sm:w-40" />
+      </label>
+      <label className={field}>
+        to
+        <Input type="date" value={to} min={from || undefined} onChange={(e) => onTo(e.target.value)} className="sm:w-40" />
+      </label>
+    </div>
+  )
 }
 
 /** Label / value pairs, set like the particulars at the head of a register page. */
@@ -197,7 +234,7 @@ export function Details({ items }: { items: [string, ReactNode][] }) {
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string }[]; value: T; onChange: (id: T) => void }) {
   return (
-    <div role="tablist" className="mb-4 flex gap-5 overflow-x-auto border-b border-rule">
+    <div role="tablist" className="mb-4 flex gap-4 overflow-x-auto sm:gap-5 border-b border-rule">
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -310,35 +347,51 @@ export interface Column<T> {
   align?: 'right'
   /** Hidden below the md breakpoint to keep the table readable on a phone. */
   wide?: boolean
+  /**
+   * Where the cell goes when a narrow table shows each row as an entry instead of a
+   * table row. Setting it on any column turns that layout on; a column without it is then
+   * a `meta` line, or hidden if it is `wide`.
+   */
+  phone?: 'title' | 'figure' | 'meta' | 'action'
+  /** Written beside the value in that layout, where there is no column heading to explain it. */
+  phoneLabel?: string
   footer?: ReactNode
 }
 
 export function DataTable<T>({ columns, rows, rowKey, onRowClick, empty }: { columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; onRowClick?: (row: T) => void; empty?: ReactNode }) {
   if (rows.length === 0) return <>{empty ?? <EmptyState title="Nothing here yet" />}</>
   const hasFooter = columns.some((c) => c.footer !== undefined)
+  const entries = columns.some((c) => c.phone)
+  const cell = (c: Column<T>) =>
+    entries
+      ? { className: cx(c.align === 'right' && 'right'), 'data-phone': c.phone ?? (c.wide ? 'hide' : 'meta'), 'data-label': c.phoneLabel, role: 'cell' }
+      : { className: cx(c.align === 'right' && 'right', c.wide && 'hidden md:table-cell') }
+  // Laying rows out as a grid makes some browsers forget they are a table; the roles keep it one for screen readers.
+  const role = (name: string) => (entries ? name : undefined)
   return (
-    <div className="overflow-x-auto">
-      <table className="ledger">
-        <thead>
-          <tr>
+    <div className="table-frame">
+      <table className={cx('ledger', entries && 'entries')} role={role('table')}>
+        <thead role={role('rowgroup')}>
+          <tr role={role('row')}>
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={cx(c.align === 'right' && 'right', c.wide && 'hidden md:table-cell')}>
+              <th key={c.key} scope="col" role={role('columnheader')} className={cx(c.align === 'right' && 'right', c.wide && !entries && 'hidden md:table-cell')}>
                 {c.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role={role('rowgroup')}>
           {rows.map((row) => (
             <tr
               key={rowKey(row)}
+              role={role('row')}
               className={onRowClick ? 'clickable' : undefined}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               onKeyDown={onRowClick ? (e) => (e.key === 'Enter' ? onRowClick(row) : undefined) : undefined}
               tabIndex={onRowClick ? 0 : undefined}
             >
               {columns.map((c) => (
-                <td key={c.key} className={cx(c.align === 'right' && 'right', c.wide && 'hidden md:table-cell')}>
+                <td key={c.key} {...cell(c)}>
                   {c.cell(row)}
                 </td>
               ))}
@@ -346,10 +399,10 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, empty }: { col
           ))}
         </tbody>
         {hasFooter && (
-          <tfoot>
-            <tr>
+          <tfoot role={role('rowgroup')}>
+            <tr role={role('row')}>
               {columns.map((c) => (
-                <td key={c.key} className={cx(c.align === 'right' && 'right', c.wide && 'hidden md:table-cell')}>
+                <td key={c.key} {...cell(c)} data-label={undefined}>
                   {c.footer}
                 </td>
               ))}
@@ -415,7 +468,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
         className={cx('dialog-in flex max-h-[94dvh] w-full flex-col rounded-t-lg bg-surface sm:rounded-lg', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}
       >
         <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3">
-          <h2 id={titleId} className="text-[17px] font-semibold">
+          <h2 id={titleId} className="text-[21px] leading-tight font-semibold">
             {title}
           </h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-ink-3 hover:bg-plane hover:text-ink">

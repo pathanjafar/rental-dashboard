@@ -51,7 +51,7 @@ export function Attachments({ entityType, entityId, canWrite, defaultKind = 'OTH
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{file.fileName}</p>
                       <p className="truncate text-[12.5px] text-ink-3">
-                        {KIND_LABELS[file.kind]} · {(file.sizeBytes / 1024).toFixed(0)} KB · {dateTime(file.createdAt)}
+                        {KIND_LABELS[file.kind]}, {(file.sizeBytes / 1024).toFixed(0)} KB, {dateTime(file.createdAt)}
                       </p>
                     </div>
                   </div>

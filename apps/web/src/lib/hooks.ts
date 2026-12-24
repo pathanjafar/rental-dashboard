@@ -17,6 +17,23 @@ export function useList<T>(path: string, query: Query = {}, enabled = true): Use
   })
 }
 
+/** The API gives at most 100 rows a page; past this many pages a screen should ask for a narrower question. */
+const MOST_PAGES = 10
+
+/** Every row of a list, for screens that must add up or lay out all of it. `complete` is false if there was too much to fetch. */
+export function useWholeList<T>(path: string, query: Query = {}): UseQueryResult<{ rows: T[]; complete: boolean }> {
+  return useQuery({
+    queryKey: [path, 'whole', query],
+    queryFn: async () => {
+      const page = (n: number) => api<Paginated<T>>(path, { query: { ...query, page: n, pageSize: 100 } })
+      const first = await page(1)
+      const rest = await Promise.all(Array.from({ length: Math.min(first.meta.totalPages, MOST_PAGES) - 1 }, (_, i) => page(i + 2)))
+      return { rows: [first, ...rest].flatMap((p) => p.data), complete: first.meta.totalPages <= MOST_PAGES }
+    },
+    placeholderData: keepPreviousData,
+  })
+}
+
 export function useGet<T>(path: string | null, query: Query = {}): UseQueryResult<T> {
   return useQuery({
     queryKey: [path, query],

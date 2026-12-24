@@ -3,7 +3,7 @@ import { Download } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Attachments } from '../components/Attachments'
-import { Async, Banner, Button, ConfirmDialog, DataTable, Details, EmptyState, Field, Input, Modal, Money, PageHeader, Pagination, Panel, Pill, SearchInput, Select, Toolbar, useDebounced, useToast } from '../components/ui'
+import { Async, Banner, Button, ConfirmDialog, DataTable, DateRange, Details, EmptyState, Field, Filters, Input, Modal, Money, PageHeader, Pagination, Panel, Pill, SearchInput, Select, Toolbar, useDebounced, useToast } from '../components/ui'
 import { api, download, errorMessage, newIdempotencyKey } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { METHOD_LABELS, date, dateTime, todayLocal, currencySymbol, money } from '../lib/format'
@@ -48,27 +48,22 @@ export function PaymentsPage() {
       />
       <Toolbar>
         <SearchInput value={search} onChange={(v) => (setSearch(v), reset())} placeholder="Tenant, reference or receipt no." />
-        <Select value={method} onChange={(e) => (setMethod(e.target.value), reset())} className="w-40" aria-label="Method">
-          <option value="">Any method</option>
-          {PAYMENT_METHODS.map((m) => (
-            <option key={m} value={m}>
-              {METHOD_LABELS[m]}
-            </option>
-          ))}
-        </Select>
-        <Select value={status} onChange={(e) => (setStatus(e.target.value), reset())} className="w-36" aria-label="Status">
-          <option value="">Any status</option>
-          <option value="POSTED">Posted</option>
-          <option value="REVERSED">Reversed</option>
-        </Select>
-        <label className="flex items-center gap-2 text-[13px] text-ink-2">
-          From
-          <Input type="date" value={from} max={to || undefined} onChange={(e) => (setFrom(e.target.value), reset())} className="w-40" />
-        </label>
-        <label className="flex items-center gap-2 text-[13px] text-ink-2">
-          to
-          <Input type="date" value={to} min={from || undefined} onChange={(e) => (setTo(e.target.value), reset())} className="w-40" />
-        </label>
+        <Filters active={[method, status, from, to].filter(Boolean).length}>
+          <Select value={method} onChange={(e) => (setMethod(e.target.value), reset())} className="sm:w-40" aria-label="Method">
+            <option value="">Any method</option>
+            {PAYMENT_METHODS.map((m) => (
+              <option key={m} value={m}>
+                {METHOD_LABELS[m]}
+              </option>
+            ))}
+          </Select>
+          <Select value={status} onChange={(e) => (setStatus(e.target.value), reset())} className="sm:w-36" aria-label="Status">
+            <option value="">Any status</option>
+            <option value="POSTED">Posted</option>
+            <option value="REVERSED">Reversed</option>
+          </Select>
+          <DateRange from={from} to={to} onFrom={(v) => (setFrom(v), reset())} onTo={(v) => (setTo(v), reset())} />
+        </Filters>
       </Toolbar>
       <Panel flush>
         <Async query={payments}>
@@ -84,6 +79,7 @@ export function PaymentsPage() {
                   {
                     key: 'tenant',
                     header: 'Tenant',
+                    phone: 'title',
                     cell: (p) => (
                       <>
                         <span className="font-medium">{p.tenant.fullName}</span>
@@ -98,6 +94,7 @@ export function PaymentsPage() {
                     key: 'method',
                     header: 'Method',
                     wide: true,
+                    phone: 'meta',
                     cell: (p) => (
                       <>
                         {METHOD_LABELS[p.method]}
@@ -108,6 +105,7 @@ export function PaymentsPage() {
                   {
                     key: 'amount',
                     header: 'Amount',
+                    phone: 'figure',
                     align: 'right',
                     cell: (p) => (
                       <>
@@ -164,7 +162,7 @@ function PaymentDetail({ id, onClose, onOpen }: { id: string; onClose: () => voi
                   <Money value={p.amount} />
                 </p>
                 <p className="mt-2 text-sm text-ink-2">
-                  {p.receiptNo} · <Pill tone={p.status === 'POSTED' ? 'good' : 'neutral'}>{p.status === 'POSTED' ? 'Posted' : 'Reversed'}</Pill>
+                  {p.receiptNo} <Pill tone={p.status === 'POSTED' ? 'good' : 'neutral'}>{p.status === 'POSTED' ? 'Posted' : 'Reversed'}</Pill>
                 </p>
               </div>
               {p.status === 'POSTED' && (

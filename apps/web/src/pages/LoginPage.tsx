@@ -26,7 +26,7 @@ export function LoginPage() {
           Rent Register
         </span>
         <div>
-          <p className="max-w-md text-[40px] leading-[1.1] font-semibold tracking-tight">Every rupee of rent, entered once and never lost.</p>
+          <p className="max-w-md figure text-[64px] leading-[0.95] font-bold">Every rupee of rent, entered once and never lost.</p>
           <p className="mt-4 max-w-sm text-white/75">Properties, tenants, dues, payments and expenses in one set of books for you and your staff.</p>
         </div>
         <p className="text-[13px] text-white/55">Private system. Access is by invitation of the owner.</p>
@@ -38,7 +38,7 @@ export function LoginPage() {
             <Wallet size={20} aria-hidden />
             Rent Register
           </span>
-          <h1 className="text-[26px] font-semibold tracking-tight">Sign in</h1>
+          <h1 className="text-[34px] leading-none font-bold">Sign in</h1>
           <p className="mt-1 mb-6 text-sm text-ink-2">Use the email and password the owner gave you.</p>
 
           <div className="space-y-4">

@@ -106,9 +106,18 @@ Render deploys from a GitHub repository.
 Every push to the repository's default branch redeploys automatically
 (`autoDeployTrigger: commit`).
 
-## 5. The 5-minute ping
+## 5. Keeping the app awake
 
-Use any free uptime checker that can request a URL every 5 minutes, for example
+Render's free plan stops an app that gets no requests for 15 minutes. The app prevents this
+itself: on Render it requests its own `/health` address every 5 minutes. There is nothing to
+set up. The log shows `keep-awake ping on` at start-up.
+
+Staying awake all month uses up to 744 of the 750 free hours Render gives each workspace. A
+second free web service in the same workspace would use up the hours early, and Render then
+stops all of them until the next month.
+
+The app cannot wake itself once it has stopped, and cannot tell you when it is down. For that,
+add an outside check as well (recommended). Use any free uptime checker that can request a URL every 5 minutes, for example
 UptimeRobot or cron-job.org (check their free-plan terms):
 
 - **URL:** `https://<your app>.onrender.com/health`
@@ -118,8 +127,8 @@ UptimeRobot or cron-job.org (check their free-plan terms):
 `/health` answers `{"status":"ok","database":"ok"}`. If it reports the database as down,
 Supabase is paused or unreachable; restore it from the Supabase dashboard.
 
-Without the ping, the first visit after 15 quiet minutes waits about a minute while Render
-starts the app, and the nightly backup only runs once someone opens the app.
+If the app does stop, the first visit waits about a minute while Render starts it, and the
+nightly backup only runs once someone opens the app.
 
 ## 6. Check backups
 

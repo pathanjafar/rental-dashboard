@@ -36,7 +36,7 @@ export function AuditPage() {
     <>
       <PageHeader title="Audit log" subtitle="Who did what, and when. Entries cannot be changed or removed." />
       <Toolbar>
-        <Select value={entityType} onChange={(e) => (setEntityType(e.target.value), setPage(1))} className="w-64" aria-label="Area">
+        <Select value={entityType} onChange={(e) => (setEntityType(e.target.value), setPage(1))} className="sm:w-64" aria-label="Area">
           {AREAS.map(([value, label]) => (
             <option key={value} value={value}>
               {label}
@@ -45,7 +45,7 @@ export function AuditPage() {
         </Select>
         <label className="flex items-center gap-2 text-[13px] text-ink-2">
           Since
-          <Input type="date" value={from} onChange={(e) => (setFrom(e.target.value), setPage(1))} className="w-40" />
+          <Input type="date" value={from} onChange={(e) => (setFrom(e.target.value), setPage(1))} className="sm:w-40" />
         </label>
       </Toolbar>
       <Panel flush>
@@ -72,9 +72,9 @@ export function AuditPage() {
       {open && (
         <Modal title={describe(open.action)} onClose={() => setOpen(null)} wide>
           <p className="mb-3 text-sm text-ink-2">
-            {dateTime(open.createdAt)} · {open.actor ? `${open.actor.name} (${open.actor.email})` : 'Nobody signed in'}
+            {dateTime(open.createdAt)}, {open.actor ? `${open.actor.name} (${open.actor.email})` : 'Nobody signed in'}
           </p>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Snapshot title="Before" value={open.before} />
             <Snapshot title="After" value={open.after} />
           </div>

@@ -59,7 +59,7 @@ function Backups({ status }: { status: BackupStatusDto }) {
           {status.files.slice(0, 10).map((f) => (
             <li key={f.name} className="flex items-center justify-between gap-3 py-2">
               <span>
-                {dateTime(f.createdAt)} <span className="text-ink-3">· {size(f.sizeBytes)}</span>
+                {dateTime(f.createdAt)} <span className="text-ink-3">{size(f.sizeBytes)}</span>
               </span>
               <Button size="sm" variant="ghost" icon={<Download size={14} aria-hidden />} onClick={() => fetchFile(f.name)}>
                 Download

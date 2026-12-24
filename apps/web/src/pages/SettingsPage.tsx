@@ -1,5 +1,5 @@
 import { CURRENCIES, changePasswordSchema, currencyInfo, formatCurrency, updateSettingsSchema, type Settings } from '@rental/shared'
-import type { FormEvent } from 'react'
+import { useMemo, type FormEvent } from 'react'
 import { Async, Banner, Button, Details, Field, Input, PageHeader, Select, Panel, useToast } from '../components/ui'
 import { BackupsPanel } from '../components/BackupsPanel'
 import { GoogleSheetsPanel } from '../components/GoogleSheetsPanel'
@@ -8,6 +8,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { ROLE_LABELS } from '../lib/format'
 import { useAct, useForm, useGet } from '../lib/hooks'
+import { timeZoneGroups, timeZoneLabel } from '../lib/timezones'
 
 export function SettingsPage() {
   const { session, can } = useAuth()
@@ -75,7 +76,7 @@ function ReadOnlySystem({ settings }: { settings: Settings }) {
     <Panel title="System">
       <Details
         items={[
-          ['Timezone', settings.businessTimezone],
+          ['Timezone', timeZoneLabel(settings.businessTimezone)],
           ['Currency', `${currencyInfo(settings.currency).name} (${settings.currency})`],
           ['Default grace period', `${settings.defaultGraceDays} days`],
         ]}
@@ -86,6 +87,7 @@ function ReadOnlySystem({ settings }: { settings: Settings }) {
 
 function SystemPanel({ settings }: { settings: Settings }) {
   const act = useAct()
+  const timeZones = useMemo(() => timeZoneGroups(settings.businessTimezone), [settings.businessTimezone])
   const form = useForm({
     businessTimezone: settings.businessTimezone,
     currency: settings.currency,
@@ -110,14 +112,26 @@ function SystemPanel({ settings }: { settings: Settings }) {
       <form onSubmit={submit} className="space-y-3" noValidate>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Timezone" error={form.errors.businessTimezone} hint="Decides when a day begins, and so when rent becomes due or overdue.">
-            {(id) => <Input id={id} {...form.bind('businessTimezone')} placeholder="Asia/Kolkata" />}
+            {(id) => (
+              <Select id={id} {...form.bind('businessTimezone')}>
+                {timeZones.map((group) => (
+                  <optgroup key={group.region} label={group.region}>
+                    {group.zones.map((zone) => (
+                      <option key={zone.value} value={zone.value}>
+                        {zone.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </Select>
+            )}
           </Field>
           <Field label="Currency" error={form.errors.currency} hint={`Example: ${formatCurrency(1_234_567_50, form.values.currency)}`}>
             {(id) => (
               <Select id={id} {...form.bind('currency')}>
                 {CURRENCIES.map((c) => (
                   <option key={c.code} value={c.code}>
-                    {c.code} · {c.name} ({c.symbol})
+                    {c.code} {c.name} ({c.symbol})
                   </option>
                 ))}
               </Select>

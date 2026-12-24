@@ -52,7 +52,7 @@ export function LeaseDetailPage() {
                 <span className="flex flex-wrap items-center gap-2">
                   <Pill tone={LEASE_TONE[l.status]}>{LEASE_LABEL[l.status]}</Pill>
                   <span>
-                    {l.property.name} · {date(l.startDate)} to {l.moveOutDate ? date(l.moveOutDate) : l.endDate ? date(l.endDate) : 'open-ended'}
+                    {l.property.name}, {date(l.startDate)} to {l.moveOutDate ? date(l.moveOutDate) : l.endDate ? date(l.endDate) : 'open-ended'}
                   </span>
                 </span>
               }
@@ -129,6 +129,7 @@ export function LeaseDetailPage() {
                           {
                             key: 'period',
                             header: 'Period',
+                            phone: 'title',
                             cell: (o) => (
                               <>
                                 {date(o.periodStart)} to {date(o.periodEnd)}
@@ -137,14 +138,15 @@ export function LeaseDetailPage() {
                               </>
                             ),
                           },
-                          { key: 'due', header: 'Due', cell: (o) => <span className="num whitespace-nowrap">{date(o.dueDate)}</span> },
+                          { key: 'due', header: 'Due', phone: 'meta', phoneLabel: 'Due', cell: (o) => <span className="num whitespace-nowrap">{date(o.dueDate)}</span> },
                           { key: 'expected', header: 'Rent', align: 'right', wide: true, cell: (o) => <Money value={o.expectedAmount} /> },
                           { key: 'paid', header: 'Paid', align: 'right', wide: true, cell: (o) => <Money value={o.paidAmount} /> },
-                          { key: 'out', header: 'Outstanding', align: 'right', cell: (o) => <Money value={o.outstandingAmount} strong={o.outstandingAmount !== '0.00'} /> },
+                          { key: 'out', header: 'Outstanding', align: 'right', phone: 'figure', phoneLabel: 'outstanding', cell: (o) => <Money value={o.outstandingAmount} strong={o.outstandingAmount !== '0.00'} /> },
                           { key: 'status', header: 'Status', cell: (o) => <StatusPill status={o.status} overdue={o.isOverdue} /> },
                           {
                             key: 'actions',
                             header: '',
+                            phone: 'action',
                             align: 'right',
                             cell: (o) => (
                               <span className="flex justify-end gap-1">
@@ -180,7 +182,7 @@ export function LeaseDetailPage() {
                 </Panel>
               )}
 
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <Panel
                   title="Rent history"
                   flush
@@ -255,7 +257,7 @@ export function LeaseDetailPage() {
               <Attachments entityType="lease" entityId={id} canWrite={manage} defaultKind="AGREEMENT" />
             </div>
 
-            {paying && <PaymentDialog leaseId={id} {...(paying !== 'any' ? { obligationId: paying } : {})} onClose={() => setPaying(null)} />}
+            {paying && <PaymentDialog leaseId={id} {...(paying !== 'any' ? { obligationIds: [paying] } : {})} onClose={() => setPaying(null)} />}
             {dialog === 'end' && <EndDialog lease={l} onClose={() => setDialog(null)} onDone={(r) => setNotice(r.warnings)} />}
             {dialog === 'edit' && <EditDialog lease={l} onClose={() => setDialog(null)} onDone={(w) => setNotice(w)} />}
             {dialog === 'revision' && <RevisionDialog lease={l} onClose={() => setDialog(null)} />}
@@ -334,7 +336,7 @@ function Deposit({ leaseId, onAdd }: { leaseId: string; onAdd: () => void }) {
         {(d) => (
           <>
             <p className="border-b border-rule px-4 py-3 text-sm text-ink-2">
-              Agreed <Money value={d.agreedAmount} /> · received <Money value={d.received} /> · deducted <Money value={d.deductions} /> · refunded <Money value={d.refunds} /> ·{' '}
+              Agreed <Money value={d.agreedAmount} />, received <Money value={d.received} />, deducted <Money value={d.deductions} />, refunded <Money value={d.refunds} /> ·{' '}
               <span className="text-ink">
                 held now <Money value={d.balance} strong />
               </span>
@@ -358,7 +360,7 @@ function Deposit({ leaseId, onAdd }: { leaseId: string; onAdd: () => void }) {
                       <td className="whitespace-nowrap">{date(txn.txnDate)}</td>
                       <td>
                         {DEPOSIT_LABEL[txn.type]}
-                        {txn.method && <span className="text-ink-3"> · {METHOD_LABELS[txn.method]}</span>}
+                        {txn.method && <span className="text-ink-3">, {METHOD_LABELS[txn.method]}</span>}
                         {(txn.reason || txn.voidReason) && <span className="block text-[12.5px] text-ink-3 no-underline">{txn.status === 'VOIDED' ? `Voided: ${txn.voidReason}` : txn.reason}</span>}
                       </td>
                       <td className="right">
@@ -745,7 +747,7 @@ function ScheduleDialog({ lease, onClose }: { lease: LeaseDetailDto; onClose: ()
                 <ul className="space-y-1 text-sm text-ink-2">
                   {preview.toCancel.map((o) => (
                     <li key={o.id}>
-                      {date(o.periodStart)} to {date(o.periodEnd)} · <Money value={o.expectedAmount} />
+                      {date(o.periodStart)} to {date(o.periodEnd)}, <Money value={o.expectedAmount} />
                     </li>
                   ))}
                 </ul>
@@ -756,7 +758,7 @@ function ScheduleDialog({ lease, onClose }: { lease: LeaseDetailDto; onClose: ()
               <ul className="space-y-1 text-sm text-ink-2">
                 {preview.planned.slice(0, 6).map((p) => (
                   <li key={p.periodStart}>
-                    {date(p.periodStart)} to {date(p.periodEnd)} · due {date(p.dueDate)} · <Money value={p.expectedAmount} />
+                    {date(p.periodStart)} to {date(p.periodEnd)}, due {date(p.dueDate)}, <Money value={p.expectedAmount} />
                   </li>
                 ))}
               </ul>

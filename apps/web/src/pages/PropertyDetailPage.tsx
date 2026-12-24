@@ -99,6 +99,7 @@ export function PropertyDetailPage() {
                       {
                         key: 'unit',
                         header: 'Unit',
+                        phone: 'title',
                         cell: (u) => (
                           <>
                             <span className="font-medium">{u.name}</span>
@@ -119,7 +120,7 @@ export function PropertyDetailPage() {
                             <span className="text-ink-3">—</span>
                           ),
                       },
-                      { key: 'rent', header: 'Rent', align: 'right', cell: (u) => <Money value={u.currentLease?.currentRent ?? u.defaultRent} muted={!u.currentLease} /> },
+                      { key: 'rent', header: 'Rent', align: 'right', phone: 'figure', phoneLabel: 'rent', cell: (u) => <Money value={u.currentLease?.currentRent ?? u.defaultRent} muted={!u.currentLease} /> },
                     ]}
                   />
                 )}
@@ -211,7 +212,7 @@ function UnitDialog({ propertyId, unit, onClose }: { propertyId: string; unit: U
         )
       }
     >
-      <div className={unit ? 'grid gap-6 md:grid-cols-2' : ''}>
+      <div className={unit ? 'grid grid-cols-1 gap-6 md:grid-cols-2' : ''}>
         <form id="unit-form" onSubmit={submit} className="space-y-3" noValidate>
           <fieldset disabled={!manage} className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
@@ -265,7 +266,7 @@ function UnitDialog({ propertyId, unit, onClose }: { propertyId: string; unit: U
                         </Link>
                         <p className="text-[13px] text-ink-2">
                           {date(r.startDate)} to {r.moveOutDate ? date(r.moveOutDate) : r.endDate ? date(r.endDate) : 'present'}
-                          {r.rentAtStart ? <> · started at <Money value={r.rentAtStart} /></> : null}
+                          {r.rentAtStart ? <>, started at <Money value={r.rentAtStart} /></> : null}
                         </p>
                       </li>
                     ))}

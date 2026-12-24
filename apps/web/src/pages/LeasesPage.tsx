@@ -33,7 +33,7 @@ export function LeasesPage() {
       />
       <Toolbar>
         <SearchInput value={search} onChange={(v) => (setSearch(v), setPage(1))} placeholder="Search by tenant or unit" />
-        <Select value={status} onChange={(e) => (setStatus(e.target.value), setPage(1))} className="w-40" aria-label="Status">
+        <Select value={status} onChange={(e) => (setStatus(e.target.value), setPage(1))} className="sm:w-40" aria-label="Status">
           <option value="">All</option>
           {LEASE_STATUSES.map((s) => (
             <option key={s} value={s}>

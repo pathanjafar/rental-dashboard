@@ -32,7 +32,7 @@ export function PropertiesPage() {
       />
       <Toolbar>
         <SearchInput value={search} onChange={(v) => (setSearch(v), setPage(1))} placeholder="Search by name, address or city" />
-        <Select value={type} onChange={(e) => (setType(e.target.value), setPage(1))} className="w-44" aria-label="Property type">
+        <Select value={type} onChange={(e) => (setType(e.target.value), setPage(1))} className="sm:w-44" aria-label="Property type">
           <option value="">All types</option>
           {PROPERTY_TYPES.map((t) => (
             <option key={t} value={t}>

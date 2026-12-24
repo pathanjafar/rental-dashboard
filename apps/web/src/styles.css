@@ -1,25 +1,27 @@
-@import '@fontsource/ibm-plex-sans/400.css';
-@import '@fontsource/ibm-plex-sans/500.css';
-@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource-variable/anek-latin/standard.css';
 @import 'tailwindcss';
 
 /*
- * Design tokens. The look is a rent register: white ruled pages on a pale
- * grey-green desk, ledger-green ink for the things you act on, and figures set
- * in tabular numerals so columns of money line up.
+ * Design tokens. The look is a landlord's rent register: a green cloth spine with
+ * index tabs, white pages on the pale green of ledger paper, and one red margin
+ * rule, which belongs to the register on the Overview and is used nowhere else.
+ *
+ * Anek Latin (Ek Type, Mumbai) has a width axis. Headings and figures are set
+ * condensed, so sums stay large in narrow columns; running text is normal width.
  */
 @theme {
-  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Anek Latin Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --color-plane: #f1f4f2;
+  --color-plane: #e1ebdd;
   --color-surface: #ffffff;
-  --color-sunken: #f7f9f8;
-  --color-rule: #dde4df;
-  --color-rule-strong: #b7c3bc;
+  --color-sunken: #f4f8f2;
+  --color-rule: #d6e0d3;
+  --color-rule-strong: #a9b8a9;
+  --color-margin: #c4474f;
 
   --color-ink: #0f1f19;
   --color-ink-2: #44534c;
-  --color-ink-3: #6d7a73;
+  --color-ink-3: #56655c;
 
   --color-brand: #0d4f3c;
   --color-brand-strong: #093b2d;
@@ -52,6 +54,10 @@
   --color-s8: #e34948;
   --color-grid: #e6ebe8;
   --color-axis: #b7c3bc;
+
+  /* Money that has come in, and the pale ground a meter fills. */
+  --color-received: #0f7a59;
+  --color-received-track: #b9d3c6;
 }
 
 html {
@@ -64,14 +70,24 @@ body {
   font-family: var(--font-sans);
   color: var(--color-ink);
   background: var(--color-plane);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+}
+
+@layer base {
+  h1,
+  h2 {
+    font-stretch: 84%;
+  }
 }
 
 /* Columns of figures align; standalone large numbers keep proportional digits. */
 .num {
   font-variant-numeric: tabular-nums;
+}
+.figure {
+  font-stretch: 78%;
 }
 
 :focus-visible {
@@ -116,6 +132,191 @@ body {
   border-top: 2px solid var(--color-ink);
   border-bottom: 0;
   font-weight: 600;
+}
+
+/* A select draws its own arrow, so it sits inside the padding in every browser. */
+.select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2344534c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+/* The first and last columns line up with the panel's title and actions. */
+.table-frame {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+:is(.table-frame, .flush) .ledger :is(th, td):first-child {
+  padding-left: 16px;
+}
+:is(.table-frame, .flush) .ledger :is(th, td):last-child {
+  padding-right: 16px;
+}
+@media (width < 40rem) {
+  .ledger :is(th, td) {
+    padding-inline: 8px;
+  }
+}
+
+/*
+ * Where there is no room for its columns, a table that says where each cell goes
+ * (`phone` on the column) becomes a list of entries: who on the left, how much on
+ * the right, particulars and the action beneath. Nothing has to be scrolled
+ * sideways to be reached. It goes by the table's own width, not the screen's,
+ * because the navigation takes a share of a small laptop or tablet.
+ */
+@container (width < 52rem) {
+  .ledger.entries,
+  .ledger.entries tbody,
+  .ledger.entries tfoot {
+    display: block;
+  }
+  .ledger.entries thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ledger.entries tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--color-rule);
+  }
+  .ledger.entries tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .ledger.entries tfoot tr {
+    border-top: 2px solid var(--color-ink);
+    border-bottom: 0;
+  }
+  .table-frame .ledger.entries td:is(:first-child, :last-child, *) {
+    padding: 0;
+    border: 0;
+  }
+  .ledger.entries td[data-phone='title'] {
+    grid-area: 1 / 1;
+  }
+  .ledger.entries td[data-phone='figure'] {
+    grid-area: 1 / 2;
+    text-align: right;
+  }
+  .ledger.entries td[data-phone='meta'] {
+    grid-column: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    text-align: left;
+    font-size: 13px;
+  }
+  .ledger.entries td[data-phone='action'] {
+    grid-area: 2 / 2 / span 3;
+    align-self: end;
+  }
+  .ledger.entries td[data-phone='hide'],
+  .ledger.entries td:empty {
+    display: none;
+  }
+  .ledger.entries td[data-label]::before,
+  .ledger.entries td[data-label]::after {
+    color: var(--color-ink-3);
+    font-size: 12.5px;
+    font-weight: 400;
+  }
+  .ledger.entries td[data-phone='figure'][data-label]::after {
+    content: attr(data-label);
+    display: block;
+  }
+  .ledger.entries td[data-phone='meta'][data-label]::before {
+    content: attr(data-label);
+  }
+  .ledger.entries .score {
+    width: auto;
+  }
+}
+
+/*
+ * The register. The double red rule beside the names is the margin of the printed
+ * book; everything to its right is what gets written in. Months drop off from the
+ * oldest as the page narrows, and on a phone the sum owed moves under the name.
+ */
+.register {
+  container-type: inline-size;
+}
+.register table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.register :is(th, td) {
+  padding: 7px 8px;
+  text-align: left;
+  vertical-align: middle;
+}
+.register thead th {
+  padding-block: 6px 8px;
+  border-bottom: 2px solid var(--color-ink);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+.register tbody tr + tr > * {
+  border-top: 1px solid var(--color-rule);
+}
+.register .who {
+  width: 27%;
+  padding-left: 16px;
+  border-right: 4px double var(--color-margin);
+  font-weight: 400;
+}
+.register .owes {
+  padding-right: 16px;
+  text-align: right;
+}
+.register .now {
+  background: var(--color-sunken);
+}
+.register thead .now {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+.register .month {
+  padding-left: 16px;
+}
+.register .num {
+  font-stretch: 88%;
+}
+.register .owes-inline {
+  display: none;
+}
+@container (width < 56rem) {
+  .register .old-2 {
+    display: none;
+  }
+}
+@container (width < 42rem) {
+  .register .old-1,
+  .register .owes {
+    display: none;
+  }
+  .register .owes-inline {
+    display: block;
+  }
+  .register .who {
+    width: 40%;
+  }
+}
+@container (width < 30rem) {
+  .register .old-0 {
+    display: none;
+  }
+  .register .who {
+    width: 46%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

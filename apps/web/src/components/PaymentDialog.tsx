@@ -22,10 +22,10 @@ import { Banner, Button, Field, Input, LoadingRows, Modal, SearchInput, StatusPi
  * The amount is applied to the oldest ticked dues first; anything left over is
  * kept as the tenant's advance.
  */
-export function PaymentDialog({ onClose, leaseId: presetLeaseId, obligationId }: { onClose: () => void; leaseId?: string; obligationId?: string }) {
+export function PaymentDialog({ onClose, leaseId: presetLeaseId, obligationIds }: { onClose: () => void; leaseId?: string; /** The dues to tick at the start. Left out, everything already due is ticked. */ obligationIds?: string[] }) {
   const [leaseId, setLeaseId] = useState<string | null>(presetLeaseId ?? null)
   return leaseId ? (
-    <PaymentForm leaseId={leaseId} onClose={onClose} {...(obligationId ? { focusObligationId: obligationId } : {})} onChangeLease={presetLeaseId ? undefined : () => setLeaseId(null)} />
+    <PaymentForm leaseId={leaseId} onClose={onClose} {...(obligationIds ? { focusObligationIds: obligationIds } : {})} onChangeLease={presetLeaseId ? undefined : () => setLeaseId(null)} />
   ) : (
     <LeasePicker onPick={setLeaseId} onClose={onClose} />
   )
@@ -68,7 +68,7 @@ function LeasePicker({ onPick, onClose }: { onPick: (leaseId: string) => void; o
   )
 }
 
-function PaymentForm({ leaseId, focusObligationId, onClose, onChangeLease }: { leaseId: string; focusObligationId?: string; onClose: () => void; onChangeLease: (() => void) | undefined }) {
+function PaymentForm({ leaseId, focusObligationIds, onClose, onChangeLease }: { leaseId: string; focusObligationIds?: string[]; onClose: () => void; onChangeLease: (() => void) | undefined }) {
   const act = useAct()
   const lease = useGet<LeaseDto>(`/leases/${leaseId}`)
   const open = useList<ObligationDto>('/obligations', { leaseId, view: 'OPEN', pageSize: 100 })
@@ -89,14 +89,14 @@ function PaymentForm({ leaseId, focusObligationId, onClose, onChangeLease }: { l
 
   const dues = useMemo(() => open.data?.data ?? [], [open.data])
 
-  // First load: tick what is already due (or the one the user came from) and fill in the total.
+  // First load: tick what is already due (or the ones the user came from) and fill in the total.
   useEffect(() => {
     if (ticked !== null || !open.data) return
-    const initial = focusObligationId ? dues.filter((o) => o.id === focusObligationId) : dues.filter((o) => o.dueDate <= today)
+    const initial = focusObligationIds ? dues.filter((o) => focusObligationIds.includes(o.id)) : dues.filter((o) => o.dueDate <= today)
     const chosen = initial.length > 0 ? initial : dues.slice(0, 1)
     setTicked(new Set(chosen.map((o) => o.id)))
     setAmount(fromMinor(chosen.reduce((sum, o) => sum + toMinor(o.outstandingAmount), 0)).replace(/\.00$/, ''))
-  }, [open.data, dues, ticked, focusObligationId, today])
+  }, [open.data, dues, ticked, focusObligationIds, today])
 
   const amountMinor = isMoney(amount) && toMinor(amount) > 0 ? toMinor(amount) : 0
   const plan = useMemo(() => {
@@ -164,7 +164,7 @@ function PaymentForm({ leaseId, focusObligationId, onClose, onChangeLease }: { l
       >
         <p className="text-[32px] leading-none font-semibold">{money(saved.amount)}</p>
         <p className="mt-2 text-sm text-ink-2">
-          Receipt {saved.receiptNo} · {saved.tenant.fullName} · {METHOD_LABELS[saved.method]} · {date(saved.paymentDate)}
+          Receipt {saved.receiptNo}, {saved.tenant.fullName}, {METHOD_LABELS[saved.method]}, {date(saved.paymentDate)}
         </p>
         {toMinor(saved.unallocatedAmount) > 0 && (
           <div className="mt-3">

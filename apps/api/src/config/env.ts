@@ -74,6 +74,9 @@ const envSchema = z
       .transform((v) => v === 'true'),
     BACKUP_KEEP_DAYS: z.coerce.number().int().min(1).max(365).default(30),
     PG_DUMP_PATH: z.string().trim().min(1).default('pg_dump'),
+
+    /** This app's public address. Render sets it by itself; it turns on the keep-awake ping. */
+    RENDER_EXTERNAL_URL: optionalText,
   })
   .refine((v) => v.NODE_ENV !== 'production' || v.COOKIE_SECURE, {
     path: ['COOKIE_SECURE'],
