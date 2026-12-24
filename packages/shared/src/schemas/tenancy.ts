@@ -110,8 +110,8 @@ const endIssue = { path: ['endDate'], message: 'End date cannot be before the st
 
 export const createLeaseSchema = z
   .object({
-    tenantId: uuidSchema,
-    unitId: uuidSchema,
+    tenantId: z.uuid({ error: 'Choose a tenant for this lease.' }),
+    unitId: z.uuid({ error: 'Choose a unit for this lease.' }),
     ...leaseTerms,
     /** Defaults to the system's default grace period. */
     graceDays: z.number().int().min(0).max(60).optional(),

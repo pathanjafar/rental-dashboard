@@ -16,14 +16,14 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { Banner, Button, Field, Input, LinkButton, Money, PageHeader, Panel, Select, Textarea, useDebounced } from '../components/ui'
 import { api } from '../lib/api'
 import { FREQUENCY_LABELS, date, todayLocal, currencySymbol } from '../lib/format'
-import { useAct, useForm, useGet, useList } from '../lib/hooks'
+import { useAct, useForm, useGet, useWholeList } from '../lib/hooks'
 
 export function LeaseNewPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const act = useAct()
-  const tenants = useList<TenantDto>('/tenants', { isActive: 'true', pageSize: 100 })
-  const units = useList<UnitDto>('/units', { pageSize: 100 })
+  const tenants = useWholeList<TenantDto>('/tenants', { isActive: 'true' })
+  const units = useWholeList<UnitDto>('/units')
   const settings = useGet<Settings>('/settings')
 
   const form = useForm({
@@ -45,8 +45,13 @@ export function LeaseNewPage() {
   })
   const v = form.values
 
+  // A link can prefill a record that is no longer among the selectable options.
+  const tenant = tenants.data?.rows.find((t) => t.id === v.tenantId)
+  const unit = units.data?.rows.find((u) => u.id === v.unitId && u.status !== 'UNAVAILABLE')
+  const loading = tenants.isPending || units.isPending
+  const loadFailed = tenants.isError || units.isError
+
   // Picking a unit fills in its usual rent, unless one has been typed already.
-  const unit = units.data?.data.find((u) => u.id === v.unitId)
   useEffect(() => {
     if (unit && v.rentAmount === '') form.set('rentAmount', unit.defaultRent.replace(/\.00$/, ''))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -81,15 +86,19 @@ export function LeaseNewPage() {
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const input = form.validate(createLeaseSchema, {
-      tenantId: v.tenantId,
-      unitId: v.unitId,
+      tenantId: tenant?.id,
+      unitId: unit?.id,
       ...terms,
       ...(v.graceDays !== '' ? { graceDays: Number(v.graceDays) } : {}),
       depositAmount: v.depositAmount || '0',
       notes: v.notes,
       activate: v.activate,
     })
-    if (!input) return
+    if (!input) {
+      const missing = !tenant ? 'tenantId' : !unit ? 'unitId' : null
+      if (missing) event.currentTarget.querySelector<HTMLSelectElement>(`select[name="${missing}"]`)?.focus()
+      return
+    }
     void form.run(async () => {
       const lease = await act(() => api<LeaseDetailDto>('/leases', { method: 'POST', body: input }), v.activate ? 'Lease created and rent raised' : 'Draft lease saved')
       navigate(`/leases/${lease.id}`)
@@ -105,9 +114,9 @@ export function LeaseNewPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Tenant" error={form.errors.tenantId}>
                 {(id) => (
-                  <Select id={id} {...form.bind('tenantId')}>
+                  <Select id={id} name="tenantId" required {...form.bind('tenantId')} value={tenant?.id ?? ''}>
                     <option value="">Choose a tenant</option>
-                    {tenants.data?.data.map((t) => (
+                    {tenants.data?.rows.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.fullName} ({t.phone})
                       </option>
@@ -117,9 +126,9 @@ export function LeaseNewPage() {
               </Field>
               <Field label="Unit" error={form.errors.unitId}>
                 {(id) => (
-                  <Select id={id} {...form.bind('unitId')}>
+                  <Select id={id} name="unitId" required {...form.bind('unitId')} value={unit?.id ?? ''}>
                     <option value="">Choose a unit</option>
-                    {units.data?.data.map((u) => (
+                    {units.data?.rows.map((u) => (
                       <option key={u.id} value={u.id} disabled={u.status === 'UNAVAILABLE'}>
                         {u.propertyName}: {u.name}
                         {u.status === 'OCCUPIED' ? ' (occupied)' : u.status === 'UNAVAILABLE' ? ' (unavailable)' : ''}
@@ -129,6 +138,17 @@ export function LeaseNewPage() {
                 )}
               </Field>
             </div>
+            {loadFailed ? (
+              <Banner tone="critical">Could not load tenants or units. Refresh the page and try again.</Banner>
+            ) : loading ? (
+              <Banner tone="info">Loading tenants and units…</Banner>
+            ) : (
+              <>
+                {tenants.data?.rows.length === 0 && <Banner>Add or reactivate a tenant in Tenants before creating a lease.</Banner>}
+                {units.data?.rows.every((u) => u.status === 'UNAVAILABLE') && <Banner>No units are available to select. Check the units and their availability in Properties.</Banner>}
+                {(!tenants.data?.complete || !units.data?.complete) && <Banner>Some tenants or units are missing because the list is too long.</Banner>}
+              </>
+            )}
             {unit?.status === 'OCCUPIED' && (
               <div className="mt-3">
                 <Banner tone="info">This unit is let at the moment. A new lease can only start after the current tenant's last day.</Banner>
@@ -220,7 +240,7 @@ export function LeaseNewPage() {
 
           {form.formError && <Banner tone="critical">{form.formError}</Banner>}
           <div className="flex gap-2">
-            <Button type="submit" variant="primary" busy={form.busy}>
+            <Button type="submit" variant="primary" busy={form.busy} disabled={loading || loadFailed}>
               {v.activate ? 'Create lease' : 'Save draft'}
             </Button>
             <LinkButton to="/leases">Cancel</LinkButton>

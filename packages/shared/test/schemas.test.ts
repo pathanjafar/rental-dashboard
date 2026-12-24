@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   changePasswordSchema,
+  createLeaseSchema,
   createUserSchema,
   localDateSchema,
   loginSchema,
@@ -10,6 +11,18 @@ import {
   updateSettingsSchema,
   updateUserSchema,
 } from '../src'
+
+describe('new lease selections', () => {
+  const terms = { startDate: '2026-09-01', rentAmount: '10000', frequency: 'MONTHLY', firstDueDate: '2026-09-01' }
+
+  it.each(['', 'bad-id', undefined])('rejects missing or malformed IDs (%s) with field-specific prompts', (id) => {
+    const result = createLeaseSchema.safeParse({ ...terms, tenantId: id, unitId: id })
+    expect(result.error?.issues).toMatchObject([
+      { path: ['tenantId'], message: 'Choose a tenant for this lease.' },
+      { path: ['unitId'], message: 'Choose a unit for this lease.' },
+    ])
+  })
+})
 
 describe('localDateSchema', () => {
   it('accepts real calendar dates only', () => {
